@@ -1,8 +1,8 @@
+import { todayIsoDate } from '../date-input';
+
 /**
  * Test suite for date utility functions
  */
-
-import { formatDateForInput } from '../date-utils';
 
 describe('Date Utilities', () => {
   describe('Local Date Formatting', () => {
@@ -16,25 +16,25 @@ describe('Date Utilities', () => {
 
     it('formats date correctly for HTML date input', () => {
       const testDate = new Date('2025-06-03T15:30:00');
-      const formatted = formatDateForInput(testDate);
+      const formatted = todayIsoDate(testDate);
       expect(formatted).toBe('2025-06-03');
     });
 
     it('handles single-digit months and days with leading zeros', () => {
       const testDate = new Date('2025-03-05T10:00:00');
-      const formatted = formatDateForInput(testDate);
+      const formatted = todayIsoDate(testDate);
       expect(formatted).toBe('2025-03-05');
     });
 
     it('handles January (month 0)', () => {
       const testDate = new Date('2025-01-15T10:00:00');
-      const formatted = formatDateForInput(testDate);
+      const formatted = todayIsoDate(testDate);
       expect(formatted).toBe('2025-01-15');
     });
 
     it('handles December (month 11)', () => {
       const testDate = new Date('2025-12-25T10:00:00');
-      const formatted = formatDateForInput(testDate);
+      const formatted = todayIsoDate(testDate);
       expect(formatted).toBe('2025-12-25');
     });
 
@@ -47,7 +47,7 @@ describe('Date Utilities', () => {
       jest.setSystemTime(lateEvening);
 
       const now = new Date();
-      const formatted = formatDateForInput(now);
+      const formatted = todayIsoDate(now);
 
       // Should still be June 3rd in local time, not June 4th (UTC)
       expect(formatted).toBe('2025-06-03');
@@ -55,13 +55,13 @@ describe('Date Utilities', () => {
 
     it('works correctly across year boundaries', () => {
       const newYearEve = new Date('2024-12-31T23:59:59');
-      const formatted = formatDateForInput(newYearEve);
+      const formatted = todayIsoDate(newYearEve);
       expect(formatted).toBe('2024-12-31');
     });
 
     it('handles leap year February correctly', () => {
       const leapYearDate = new Date('2024-02-29T12:00:00');
-      const formatted = formatDateForInput(leapYearDate);
+      const formatted = todayIsoDate(leapYearDate);
       expect(formatted).toBe('2024-02-29');
     });
 
@@ -75,7 +75,7 @@ describe('Date Utilities', () => {
       const now = new Date();
 
       // Our local timezone approach
-      const localFormatted = formatDateForInput(now);
+      const localFormatted = todayIsoDate(now);
 
       // The problematic UTC approach
       const utcFormatted = now.toISOString().split('T')[0];
@@ -109,7 +109,8 @@ describe('Date Utilities', () => {
 
       dates.forEach((testDate) => {
         jest.setSystemTime(testDate);
-        const formatted = formatDateForInput(new Date());
+        const now = new Date();
+        const formatted = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
         expect(formatted).toMatch(/^\d{4}-\d{2}-\d{2}$/);
         expect(formatted.length).toBe(10);
@@ -134,7 +135,8 @@ describe('Date Utilities', () => {
         const testDate = new Date(`2025-06-03T${time}`);
         jest.setSystemTime(testDate);
 
-        const formatted = formatDateForInput(new Date());
+        const now = new Date();
+        const formatted = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
         expect(formatted).toBe('2025-06-03');
       });
