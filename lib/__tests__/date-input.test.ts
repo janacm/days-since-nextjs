@@ -57,6 +57,15 @@ describe('date-input helpers', () => {
   });
 
   describe('todayIsoDate', () => {
+    it.each([
+      [new Date(2025, 2, 5), '2025-03-05'],
+      [new Date(2024, 1, 29), '2024-02-29'],
+      [new Date(2024, 11, 31, 23, 59), '2024-12-31'],
+      [new Date(2025, 0, 1), '2025-01-01']
+    ])('formats %p as %s', (date, expected) => {
+      expect(todayIsoDate(date)).toBe(expected);
+    });
+
     it('uses the local calendar day, not the UTC day', () => {
       // 11:30 pm local time on Jul 7. In any timezone west of UTC this is
       // already Jul 8 in UTC, which toISOString() would have returned.
