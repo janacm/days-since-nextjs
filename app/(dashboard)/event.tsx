@@ -11,6 +11,7 @@ import {
 import { MoreHorizontal, Bell } from 'lucide-react';
 import { TableCell, TableRow } from '@/components/ui/table';
 import { Event } from '@/lib/db';
+import { elapsedDays } from '@/lib/date-input';
 import { deleteEvent } from './actions';
 import { formatDistanceToNow } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
@@ -25,10 +26,7 @@ export function EventItem({ event }: { event: Event }) {
   const now = new Date();
   const eventDate = new Date(event.date);
 
-  // Calculate days since
-  const daysSince = Math.floor(
-    (now.getTime() - eventDate.getTime()) / (1000 * 3600 * 24)
-  );
+  const daysSince = elapsedDays(eventDate, now);
 
   const lastReminderSentAt = event.lastReminderSentAt
     ? new Date(event.lastReminderSentAt)

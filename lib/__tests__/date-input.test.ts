@@ -1,4 +1,5 @@
 import {
+  elapsedDays,
   formatDateDisplay,
   parseDateInput,
   todayIsoDate
@@ -56,7 +57,25 @@ describe('date-input helpers', () => {
     });
   });
 
+  describe('elapsedDays', () => {
+    it('shows zero before the stored UTC midnight of a selected local date', () => {
+      const date = new Date('2025-07-07');
+      const now = new Date('2025-07-07T08:00:00+10:00');
+      expect(elapsedDays(date, now)).toBe(0);
+      expect(elapsedDays(date, new Date('2025-07-08T23:59:59Z'))).toBe(1);
+    });
+  });
+
   describe('todayIsoDate', () => {
+    it.each([
+      [new Date(2025, 2, 5), '2025-03-05'],
+      [new Date(2024, 1, 29), '2024-02-29'],
+      [new Date(2024, 11, 31, 23, 59), '2024-12-31'],
+      [new Date(2025, 0, 1), '2025-01-01']
+    ])('formats %p as %s', (date, expected) => {
+      expect(todayIsoDate(date)).toBe(expected);
+    });
+
     it('uses the local calendar day, not the UTC day', () => {
       // 11:30 pm local time on Jul 7. In any timezone west of UTC this is
       // already Jul 8 in UTC, which toISOString() would have returned.
