@@ -11,9 +11,13 @@ import { Checkbox } from '@/components/ui/checkbox';
 
 interface AddEventFormProps {
   defaultDate: string;
+  eventNames?: string[];
 }
 
-export function AddEventForm({ defaultDate }: AddEventFormProps) {
+export function AddEventForm({
+  defaultDate,
+  eventNames = []
+}: AddEventFormProps) {
   const [message, setMessage] = useOptimistic('');
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -42,11 +46,17 @@ export function AddEventForm({ defaultDate }: AddEventFormProps) {
           <Input 
             id="name" 
             name="name" 
+            list="eventSuggestions"
             placeholder="What happened?" 
             required 
             autoComplete="off"
             className="w-full text-base h-11"
           />
+          <datalist id="eventSuggestions" data-testid="event-suggestions">
+            {eventNames.map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
         </div>
         <div className="space-y-1.5 md:space-y-2">
           <Label htmlFor="date">When did it happen?</Label>
