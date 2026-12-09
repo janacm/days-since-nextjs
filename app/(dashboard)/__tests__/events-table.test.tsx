@@ -3,9 +3,12 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { EventsTable } from '../events-table';
 import { Event } from '@/lib/db';
 
-// Mock EventItem to avoid importing server actions
+// Mock EventItem and EventCard to avoid importing server actions
 jest.mock('../event', () => ({
   EventItem: () => <tr data-testid="event-item" />
+}));
+jest.mock('../event-card', () => ({
+  EventCard: () => <div data-testid="event-card" />
 }));
 
 const mockEvent: Event = {
