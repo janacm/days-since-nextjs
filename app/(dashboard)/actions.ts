@@ -174,7 +174,9 @@ export async function editEvent(
   redirect('/');
 }
 
-export async function updateEventReminder(formData: FormData) {
+export async function updateEventReminder(
+  formData: FormData
+): Promise<EventFormResult> {
   const session = await auth();
   if (!session?.user?.email) {
     throw new Error('You must be logged in to update a reminder');
@@ -182,7 +184,7 @@ export async function updateEventReminder(formData: FormData) {
 
   const id = Number(formData.get('id'));
   if (!Number.isSafeInteger(id) || id < 1) {
-    throw new Error('Invalid event id');
+    return { error: 'Invalid event id' };
   }
 
   const reminderEnabled = formData.get('reminder') === 'on';
@@ -190,18 +192,21 @@ export async function updateEventReminder(formData: FormData) {
     ? Number(formData.get('reminderDays'))
     : null;
 
-  if (reminderDays !== null && (!Number.isInteger(reminderDays) || reminderDays < 1 || reminderDays > 2_147_483_647)) {
-    throw new Error('Please specify a valid number of days for the reminder');
+  if (
+    reminderDays !== null &&
+    (!Number.isInteger(reminderDays) || reminderDays < 1 || reminderDays > 2_147_483_647)
+  ) {
+    return { error: 'Enter a whole number of days for the reminder' };
   }
 
   const [updated] = await db
     .update(events)
-    .set({ reminderDays, reminderSent: false })
+    .set({ reminderDays, reminderSent: false, lastReminderSentAt: null })
     .where(and(eq(events.id, id), eq(events.userId, session.user.email)))
     .returning({ id: events.id });
 
   if (!updated) {
-    throw new Error('Event not found');
+    return { error: 'Event not found' };
   }
 
   revalidatePath(`/events/${id}`);

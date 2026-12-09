@@ -340,7 +340,8 @@ describe('updateEventReminder', () => {
     const { mockSet, mockWhere } = (global as any).dbTestMocks;
     expect(mockSet).toHaveBeenCalledWith({
       reminderDays: 7,
-      reminderSent: false
+      reminderSent: false,
+      lastReminderSentAt: null
     });
     const query = new PgDialect().sqlToQuery(mockWhere.mock.calls[0][0]);
     expect(query.sql).toContain('"events"."user_id"');
@@ -353,7 +354,7 @@ describe('updateEventReminder', () => {
     const { mockReturning } = (global as any).dbTestMocks;
     mockReturning.mockResolvedValueOnce([]);
 
-    await expect(updateEventReminder(form)).rejects.toThrow('Event not found');
+    await expect(updateEventReminder(form)).resolves.toEqual({ error: 'Event not found' });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 });
