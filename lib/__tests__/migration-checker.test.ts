@@ -14,11 +14,9 @@ import {
 
 // Mock dependencies
 jest.mock('@neondatabase/serverless');
-// Use an explicit factory rather than an automock: drizzle-orm's `drizzle`
-// export carries its own `mock` property (drizzle.mock()), and automocking
-// copies that onto the generated mock function. jest defines `.mock` with a
-// setter that writes its internal mock-state map, so the copy replaces that
-// state with a function and every later call dies in _ensureMockState.
+// Explicit factory: drizzle-orm >= 0.36 adds a `drizzle.mock` property, and
+// Jest's automock copies it over the mock's own `.mock` state, which makes
+// every call to the mocked drizzle() throw.
 jest.mock('drizzle-orm/neon-http', () => ({ drizzle: jest.fn() }));
 jest.mock('fs');
 jest.mock('path');
