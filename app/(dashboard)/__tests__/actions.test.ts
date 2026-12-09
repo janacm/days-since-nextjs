@@ -1,5 +1,6 @@
 /* @jest-environment node */
 import { auth } from '@/lib/auth';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
@@ -29,8 +30,10 @@ jest.mock('@/lib/db', () => {
   const mockWhereSelect = jest.fn(() => ({ limit: mockLimit }));
   const mockFrom = jest.fn(() => ({ where: mockWhereSelect, limit: mockLimit }));
   const mockSelect = jest.fn(() => ({ from: mockFrom }));
+  const mockCheckEventNameExists = jest.fn().mockResolvedValue(false);
 
   (global as any).dbTestMocks = {
+    mockCheckEventNameExists,
     mockInsert,
     mockValues,
     mockReturning,
@@ -49,11 +52,12 @@ jest.mock('@/lib/db', () => {
   return {
     ...actual,
     db: { insert: mockInsert, update: mockUpdate, select: mockSelect },
-    events: actual.events
+    events: actual.events,
+    checkEventNameExists: mockCheckEventNameExists
   };
 });
 
-import { addEvent, editEvent, duplicateEvent } from '../actions';
+import { addEvent, editEvent, duplicateEvent, updateEventReminder } from '../actions';
 import { events } from '@/lib/db';
 const mockAuth = auth as unknown as jest.Mock;
 
@@ -61,6 +65,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockAuth.mockResolvedValue({ user: { email: 'user@example.com' } });
   (global as any).dbTestMocks.setSelectResult([]);
+  (global as any).dbTestMocks.mockCheckEventNameExists.mockResolvedValue(false);
 });
 
 describe('addEvent', () => {
@@ -127,6 +132,38 @@ describe('addEvent', () => {
     expect((global as any).dbTestMocks.mockValues).toHaveBeenCalledWith(
       expect.objectContaining({ isPrivate: false })
     );
+  });
+});
+
+describe('addEvent duplicate names', () => {
+  it('checks the name against the current user before inserting', async () => {
+    const formData = new FormData();
+    formData.append('name', 'Event');
+    formData.append('date', '2025-06-01');
+
+    await addEvent(formData);
+
+    expect(
+      (global as any).dbTestMocks.mockCheckEventNameExists
+    ).toHaveBeenCalledWith('user@example.com', 'Event');
+  });
+
+  it('returns an error and does not insert when the name is taken', async () => {
+    (global as any).dbTestMocks.mockCheckEventNameExists.mockResolvedValue(
+      true
+    );
+    const formData = new FormData();
+    formData.append('name', 'Event');
+    formData.append('date', '2025-06-01');
+    formData.append('reminderDays', '10');
+
+    const result = await addEvent(formData);
+
+    expect(result).toEqual({
+      error: expect.stringContaining('already have an event with this name')
+    });
+    expect((global as any).dbTestMocks.mockInsert).not.toHaveBeenCalled();
+    expect(redirect).not.toHaveBeenCalled();
   });
 });
 
@@ -260,5 +297,151 @@ describe('duplicateEvent', () => {
       'Event not found or access denied'
     );
     expect((global as any).dbTestMocks.mockInsert).not.toHaveBeenCalled();
+  });
+});
+
+describe('editEvent duplicate names', () => {
+  it('excludes the edited event from the name check', async () => {
+    const formData = new FormData();
+    formData.append('id', '7');
+    formData.append('name', 'Event');
+    formData.append('date', '2025-06-01');
+
+    await editEvent(formData);
+
+    expect(
+      (global as any).dbTestMocks.mockCheckEventNameExists
+    ).toHaveBeenCalledWith('user@example.com', 'Event', 7);
+  });
+
+  it('returns an error and does not update when the name is taken', async () => {
+    (global as any).dbTestMocks.mockCheckEventNameExists.mockResolvedValue(
+      true
+    );
+    const formData = new FormData();
+    formData.append('id', '1');
+    formData.append('name', 'Event');
+    formData.append('date', '2025-06-01');
+
+    const result = await editEvent(formData);
+
+    expect(result).toEqual({
+      error: expect.stringContaining('already have an event with this name')
+    });
+    expect((global as any).dbTestMocks.mockUpdate).not.toHaveBeenCalled();
+    expect(redirect).not.toHaveBeenCalled();
+  });
+});
+
+describe('editEvent ownership and input', () => {
+  it('limits the update to events owned by the current user', async () => {
+    const formData = new FormData();
+    formData.append('id', '1');
+    formData.append('name', 'Event');
+    formData.append('date', '2025-06-01');
+
+    await editEvent(formData);
+
+    const { and, eq } = jest.requireActual('drizzle-orm');
+    expect((global as any).dbTestMocks.mockWhere).toHaveBeenCalledWith(
+      and(eq(events.id, 1), eq(events.userId, 'user@example.com'))
+    );
+  });
+
+  it('rejects a non-numeric id', async () => {
+    const formData = new FormData();
+    formData.append('id', 'abc');
+    formData.append('name', 'Event');
+    formData.append('date', '2025-06-01');
+
+    await expect(editEvent(formData)).rejects.toThrow('Invalid event id');
+    expect((global as any).dbTestMocks.mockUpdate).not.toHaveBeenCalled();
+  });
+});
+
+describe('event name trimming', () => {
+  it('trims the name before checking and saving', async () => {
+    const formData = new FormData();
+    formData.append('name', '  Dentist  ');
+    formData.append('date', '2025-06-01');
+
+    await addEvent(formData);
+
+    expect(
+      (global as any).dbTestMocks.mockCheckEventNameExists
+    ).toHaveBeenCalledWith('user@example.com', 'Dentist');
+    expect((global as any).dbTestMocks.mockValues).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Dentist' })
+    );
+  });
+});
+
+describe('blank names and missing events', () => {
+  it('returns an error for a whitespace-only name when adding', async () => {
+    const formData = new FormData();
+    formData.append('name', '   ');
+    formData.append('date', '2025-06-01');
+
+    await expect(addEvent(formData)).resolves.toEqual({
+      error: 'Name and date are required'
+    });
+    expect((global as any).dbTestMocks.mockInsert).not.toHaveBeenCalled();
+  });
+
+  it('returns an error for a whitespace-only name when editing', async () => {
+    const formData = new FormData();
+    formData.append('id', '1');
+    formData.append('name', '   ');
+    formData.append('date', '2025-06-01');
+
+    await expect(editEvent(formData)).resolves.toEqual({
+      error: 'Name and date are required'
+    });
+    expect((global as any).dbTestMocks.mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it('returns an error and does not redirect when no owned event matched', async () => {
+    (global as any).dbTestMocks.mockReturning.mockResolvedValueOnce([]);
+    const formData = new FormData();
+    formData.append('id', '99');
+    formData.append('name', 'Event');
+    formData.append('date', '2025-06-01');
+
+    await expect(editEvent(formData)).resolves.toEqual({
+      error: 'Event not found'
+    });
+    expect(redirect).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('updateEventReminder', () => {
+  it('uses the authenticated owner and event id in the update predicate', async () => {
+    const form = new FormData();
+    form.set('id', '1');
+    form.set('reminder', 'on');
+    form.set('reminderDays', '7');
+
+    await updateEventReminder(form);
+
+    const { mockSet, mockWhere } = (global as any).dbTestMocks;
+    expect(mockSet).toHaveBeenCalledWith({
+      reminderDays: 7,
+      reminderSent: false,
+      lastReminderSentAt: null
+    });
+    const query = new PgDialect().sqlToQuery(mockWhere.mock.calls[0][0]);
+    expect(query.sql).toContain('"events"."user_id"');
+    expect(query.params).toEqual([1, 'user@example.com']);
+  });
+
+  it('skips cache invalidation when the scoped update matches no event', async () => {
+    const form = new FormData();
+    form.set('id', '1');
+    const { mockReturning } = (global as any).dbTestMocks;
+    mockReturning.mockResolvedValueOnce([]);
+
+    await expect(updateEventReminder(form)).resolves.toEqual({ error: 'Event not found' });
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 });

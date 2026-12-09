@@ -1,9 +1,8 @@
 'use server';
 
 import {
-  createEvent,
+  checkEventNameExists,
   deleteEventById,
-  updateEvent,
   deleteProductById,
   db,
   events,
@@ -12,26 +11,36 @@ import {
 import { revalidatePath } from 'next/cache';
 import { auth } from '@/lib/auth';
 import { redirect } from 'next/navigation';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import nodemailer from 'nodemailer';
 
 // Initialize Nodemailer transporter
 const transporter = nodemailer.createTransport({
   host: process.env.SMTP_HOST as string,
-  port: Number(process.env.SMTP_PORT),
+  port: Number(process.env.SMTP_PORT) || 587,
+  secure: Number(process.env.SMTP_PORT) === 465,
   auth: {
     user: process.env.SMTP_USER as string,
     pass: process.env.SMTP_PASS as string
   }
 });
 
-export async function addEvent(formData: FormData) {
+// 'use server' files may only export async functions, so this stays private.
+const DUPLICATE_EVENT_NAME_ERROR =
+  'You already have an event with this name. Please choose a different name.';
+
+/** Returned by addEvent/editEvent for errors the form should show inline. */
+export type EventFormResult = { error: string } | undefined;
+
+export async function addEvent(
+  formData: FormData
+): Promise<EventFormResult> {
   const session = await auth();
   if (!session?.user?.email) {
     throw new Error('You must be logged in to add an event');
   }
 
-  const name = formData.get('name') as string;
+  const name = ((formData.get('name') as string | null) ?? '').trim();
   const dateStr = formData.get('date') as string;
   const reminderDaysStr = formData.get('reminderDays') as string | null;
   const isPrivateRaw = formData.get('isPrivate');
@@ -46,7 +55,7 @@ export async function addEvent(formData: FormData) {
   const reminderDays = reminderDaysStr ? Number(reminderDaysStr) : null;
 
   if (!name || !dateStr) {
-    throw new Error('Name and date are required');
+    return { error: 'Name and date are required' };
   }
 
   if (reminderDays !== null && reminderDays < 1) {
@@ -55,7 +64,11 @@ export async function addEvent(formData: FormData) {
 
   const date = new Date(dateStr);
 
-  const result = await db
+  if (await checkEventNameExists(session.user.email, name)) {
+    return { error: DUPLICATE_EVENT_NAME_ERROR };
+  }
+
+  await db
     .insert(events)
     .values({
       userId: session.user.email,
@@ -66,8 +79,7 @@ export async function addEvent(formData: FormData) {
       lastReminderSentAt: null,
       isPrivate,
       resettable
-    })
-    .returning();
+    });
 
   revalidatePath('/');
   redirect('/');
@@ -138,14 +150,19 @@ export async function deleteProduct(formData: FormData) {
   revalidatePath('/products');
 }
 
-export async function editEvent(formData: FormData) {
+export async function editEvent(
+  formData: FormData
+): Promise<EventFormResult> {
   const session = await auth();
   if (!session?.user?.email) {
     throw new Error('You must be logged in to edit an event');
   }
 
   const id = Number(formData.get('id'));
-  const name = formData.get('name') as string;
+  if (!Number.isInteger(id)) {
+    throw new Error('Invalid event id');
+  }
+  const name = ((formData.get('name') as string | null) ?? '').trim();
   const dateStr = formData.get('date') as string;
   const reminderDaysStr = formData.get('reminderDays') as string | null;
   const isPrivateRaw = formData.get('isPrivate');
@@ -160,7 +177,7 @@ export async function editEvent(formData: FormData) {
   const reminderDays = reminderDaysStr ? Number(reminderDaysStr) : null;
 
   if (!name || !dateStr) {
-    throw new Error('Name and date are required');
+    return { error: 'Name and date are required' };
   }
 
   if (reminderDays !== null && reminderDays < 1) {
@@ -169,7 +186,11 @@ export async function editEvent(formData: FormData) {
 
   const date = new Date(dateStr);
 
-  const result = await db
+  if (await checkEventNameExists(session.user.email, name, id)) {
+    return { error: DUPLICATE_EVENT_NAME_ERROR };
+  }
+
+  const updated = await db
     .update(events)
     .set({
       name,
@@ -180,11 +201,56 @@ export async function editEvent(formData: FormData) {
       isPrivate,
       resettable
     })
-    .where(eq(events.id, id))
-    .returning();
+    // Only the owner may edit; the page checks this too, but the action can be
+    // called directly.
+    .where(and(eq(events.id, id), eq(events.userId, session.user.email)))
+    .returning({ id: events.id });
+
+  if (updated.length === 0) {
+    return { error: 'Event not found' };
+  }
 
   revalidatePath('/');
   redirect('/');
+}
+
+export async function updateEventReminder(
+  formData: FormData
+): Promise<EventFormResult> {
+  const session = await auth();
+  if (!session?.user?.email) {
+    throw new Error('You must be logged in to update a reminder');
+  }
+
+  const id = Number(formData.get('id'));
+  if (!Number.isSafeInteger(id) || id < 1) {
+    return { error: 'Invalid event id' };
+  }
+
+  const reminderEnabled = formData.get('reminder') === 'on';
+  const reminderDays = reminderEnabled
+    ? Number(formData.get('reminderDays'))
+    : null;
+
+  if (
+    reminderDays !== null &&
+    (!Number.isInteger(reminderDays) || reminderDays < 1 || reminderDays > 2_147_483_647)
+  ) {
+    return { error: 'Enter a whole number of days for the reminder' };
+  }
+
+  const [updated] = await db
+    .update(events)
+    .set({ reminderDays, reminderSent: false, lastReminderSentAt: null })
+    .where(and(eq(events.id, id), eq(events.userId, session.user.email)))
+    .returning({ id: events.id });
+
+  if (!updated) {
+    return { error: 'Event not found' };
+  }
+
+  revalidatePath(`/events/${id}`);
+  revalidatePath('/');
 }
 
 export async function resetEvent(formData: FormData) {
@@ -297,7 +363,8 @@ export async function sendTestEmail() {
   if (
     !process.env.SMTP_HOST ||
     !process.env.SMTP_USER ||
-    !process.env.SMTP_PASS
+    !process.env.SMTP_PASS ||
+    !process.env.SMTP_FROM
   ) {
     console.error('🔍 sendTestEmail: SMTP config is not configured');
     throw new Error('Email service is not configured properly');
@@ -315,7 +382,7 @@ export async function sendTestEmail() {
     );
 
     const info = await transporter.sendMail({
-      from: 'Days Since <reminders@dayssince.app>',
+      from: process.env.SMTP_FROM,
       to: session.user.email,
       subject: 'Test Email from Days Since App',
       html: `

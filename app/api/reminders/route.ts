@@ -11,9 +11,6 @@ const transporter = nodemailer.createTransport({
   auth: {
     user: process.env.SMTP_USER as string,
     pass: process.env.SMTP_PASS as string
-  },
-  tls: {
-    rejectUnauthorized: false // Accept self-signed certificates
   }
 });
 
@@ -25,7 +22,8 @@ export async function POST() {
     if (
       !process.env.SMTP_HOST ||
       !process.env.SMTP_USER ||
-      !process.env.SMTP_PASS
+      !process.env.SMTP_PASS ||
+      !process.env.SMTP_FROM
     ) {
       console.error('📧 Reminders API: SMTP config is not configured');
       return NextResponse.json(
@@ -72,7 +70,7 @@ export async function POST() {
       eventsByUser.set(event.userId, userEvents);
     }
 
-    for (const [userEmail, userEvents] of eventsByUser) {
+    for (const [userEmail, userEvents] of Array.from(eventsByUser)) {
       console.log('📧 Reminders API: Processing reminders for user', {
         userId: userEmail,
         eventIds: userEvents.map((event) => event.id)
@@ -113,7 +111,7 @@ export async function POST() {
           .join('');
 
         const info = await transporter.sendMail({
-          from: process.env.SMTP_FROM || process.env.SMTP_USER,
+          from: process.env.SMTP_FROM,
           to: userEmail,
           subject: `Days Since reminders: ${eventSummaries.length} event${
             eventSummaries.length === 1 ? '' : 's'
@@ -133,11 +131,9 @@ export async function POST() {
           userId: userEmail
         });
 
-        const nowIso = now.toISOString();
-
         await db
           .update(events)
-          .set({ reminderSent: true, lastReminderSentAt: nowIso })
+          .set({ reminderSent: true, lastReminderSentAt: now })
           .where(inArray(events.id, eventSummaries.map((summary) => summary.id)));
 
         console.log('📧 Reminders API: Reminder marked as sent', {
