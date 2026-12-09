@@ -10,7 +10,7 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
-    "prepare": "lefthook install",
+    "prepare": "lefthook install --reset-hooks-path || exit 0",
     "db:migrate": "tsx scripts/run-migrations.ts"
   },
   "dependencies": {
