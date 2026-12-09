@@ -38,7 +38,7 @@ jest.mock('../analytics-charts', () => ({
   )
 }));
 
-const mockAuth = auth as jest.MockedFunction<typeof auth>;
+const mockAuth = auth as unknown as jest.Mock;
 const mockGetEventAnalytics = getEventAnalytics as jest.MockedFunction<
   typeof getEventAnalytics
 >;
