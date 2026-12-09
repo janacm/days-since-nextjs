@@ -34,7 +34,13 @@ export default async function DashboardPage() {
             <TabsTrigger value="private">Private</TabsTrigger>
           </TabsList>
         </div>
-        <div className="shrink-0 sm:ml-auto">
+        <div className="shrink-0 sm:ml-auto flex items-center gap-2">
+          <Button size="sm" variant="outline" asChild>
+            <a href="/api/events/export">Export CSV</a>
+          </Button>
+          <Button size="sm" variant="outline" asChild>
+            <Link href="/import">Import CSV</Link>
+          </Button>
           <Button
             size="sm"
             className="h-11 min-w-[44px] gap-1 w-full sm:w-auto"
