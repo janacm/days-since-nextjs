@@ -30,7 +30,7 @@ describe('Add Event Page', () => {
   describe('Default Date Functionality', () => {
     it("sets today's date as default value in local timezone", () => {
       // Mock the current date
-      const mockDate = new Date('2025-06-03T15:30:00.000Z');
+      const mockDate = new Date(2025, 5, 3, 15, 30);
       jest.useFakeTimers();
       jest.setSystemTime(mockDate);
 
@@ -46,7 +46,7 @@ describe('Add Event Page', () => {
 
     it('formats date correctly with leading zeros for single digit months and days', () => {
       // Test with single-digit month and day
-      const mockDate = new Date('2025-03-05T10:00:00.000Z');
+      const mockDate = new Date(2025, 2, 5, 10);
       jest.useFakeTimers();
       jest.setSystemTime(mockDate);
 
