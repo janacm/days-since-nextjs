@@ -120,6 +120,10 @@ describe('EventAnalyticsPage', () => {
     render(result as React.ReactElement);
 
     expect(screen.getByText('Test Event')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Edit Event' })).toHaveAttribute(
+      'href',
+      '/edit/1'
+    );
     expect(screen.getByText('Days Since Reset')).toBeInTheDocument();
     expect(screen.getByText('10')).toBeInTheDocument(); // Current streak
     expect(screen.getByText('Total Resets')).toBeInTheDocument();

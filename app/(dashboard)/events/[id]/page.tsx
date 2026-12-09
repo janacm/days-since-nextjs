@@ -76,6 +76,9 @@ export default async function EventAnalyticsPage({
               {event.name}
             </h1>
           </div>
+          <Button variant="secondary" size="sm" asChild>
+            <Link href={`/edit/${event.id}`}>Edit Event</Link>
+          </Button>
         </div>
 
         {/* Event Info */}
