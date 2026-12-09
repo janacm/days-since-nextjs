@@ -19,7 +19,10 @@ const mockEvent: Event = {
   resetCount: 0,
   createdAt: new Date('2024-01-01'),
   reminderDays: null,
-  reminderSent: false
+  reminderSent: false,
+  lastReminderSentAt: null,
+  isPrivate: false,
+  resettable: true
 };
 
 describe('EventsTable search behavior', () => {

@@ -43,7 +43,8 @@ describe('Event Navigation', () => {
     reminderDays: null,
     reminderSent: false,
     lastReminderSentAt: null,
-    isPrivate: false
+    isPrivate: false,
+      resettable: true
   };
 
   beforeEach(() => {
@@ -172,7 +173,8 @@ describe('Event Navigation', () => {
       reminderDays: 5,
       reminderSent: false,
       lastReminderSentAt: null,
-      isPrivate: false
+      isPrivate: false,
+      resettable: true
     };
 
     // Mock current date to make reminder due
@@ -198,7 +200,8 @@ describe('Event Navigation', () => {
       reminderDays: 10,
       reminderSent: false,
       lastReminderSentAt: null,
-      isPrivate: false
+      isPrivate: false,
+      resettable: true
     };
 
     // Mock current date - 5 days after event start
@@ -266,7 +269,8 @@ describe('Event Navigation Integration', () => {
       reminderDays: null,
       reminderSent: false,
       lastReminderSentAt: null,
-      isPrivate: false
+      isPrivate: false,
+      resettable: true
     };
 
     render(

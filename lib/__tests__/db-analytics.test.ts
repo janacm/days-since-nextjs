@@ -132,7 +132,9 @@ describe('Event Analytics', () => {
     createdAt: new Date('2024-01-01'),
     reminderDays: null,
     reminderSent: false,
-    lastReminderSentAt: null
+    lastReminderSentAt: null,
+        isPrivate: false,
+        resettable: true
   };
 
   const mockResets: EventReset[] = [
