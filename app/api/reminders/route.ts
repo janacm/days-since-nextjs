@@ -44,6 +44,7 @@ export async function POST() {
       .where(
         and(
           eq(events.reminderSent, false),
+          eq(events.isArchived, false),
           lt(
             events.reminderDays,
             sql`EXTRACT(DAY FROM (NOW() - ${events.date}::timestamp))`

@@ -56,7 +56,8 @@ export const events = pgTable('events', {
   resetCount: integer('reset_count').notNull().default(0),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   reminderDays: integer('reminder_days'),
-  reminderSent: boolean('reminder_sent').notNull().default(false)
+  reminderSent: boolean('reminder_sent').notNull().default(false),
+  isArchived: boolean('is_archived').notNull().default(false)
 });
 
 export const eventResets = pgTable('event_resets', {
@@ -183,10 +184,11 @@ export async function getEvents(userId: string): Promise<Event[]> {
     .where(eq(events.userId, userId))
     .orderBy(sql`${events.date} DESC`);
 
-  // Add default value for resetCount if it's missing
+  // Add default value for resetCount and isArchived if missing
   return result.map((event) => ({
     ...event,
-    resetCount: 'resetCount' in event ? event.resetCount : 0
+    resetCount: 'resetCount' in event && event.resetCount !== null ? event.resetCount : 0,
+    isArchived: 'isArchived' in event && event.isArchived !== null ? event.isArchived : false
   }));
 }
 
@@ -214,23 +216,59 @@ export async function deleteEventById(id: number) {
   await db.delete(events).where(eq(events.id, id));
 }
 
+export async function archiveEventById(id: number) {
+  await db
+    .update(events)
+    .set({ isArchived: true })
+    .where(eq(events.id, id));
+}
+
+export async function unarchiveEventById(id: number) {
+  await db
+    .update(events)
+    .set({ isArchived: false })
+    .where(eq(events.id, id));
+}
+
+export async function toggleArchiveEventById(id: number) {
+  const [event] = await db
+    .select()
+    .from(events)
+    .where(eq(events.id, id))
+    .limit(1);
+
+  if (event) {
+    await db
+      .update(events)
+      .set({ isArchived: !event.isArchived })
+      .where(eq(events.id, id));
+  }
+}
+
 export async function updateEvent(
   id: number,
   name: string,
   date: Date,
-  reminderDays?: number | null
+  reminderDays?: number | null,
+  isArchived?: boolean
 ): Promise<Event> {
   // Convert Date to ISO string for Drizzle
   const dateStr = date.toISOString();
 
+  const setData: Record<string, any> = {
+    name,
+    date: dateStr,
+    reminderDays,
+    reminderSent: false // Reset reminder status when updating reminder settings
+  };
+
+  if (typeof isArchived === 'boolean') {
+    setData.isArchived = isArchived;
+  }
+
   const result = await db
     .update(events)
-    .set({
-      name,
-      date: dateStr,
-      reminderDays,
-      reminderSent: false // Reset reminder status when updating reminder settings
-    })
+    .set(setData)
     .where(eq(events.id, id))
     .returning();
 

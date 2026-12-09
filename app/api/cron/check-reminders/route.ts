@@ -24,13 +24,14 @@ export async function GET(request: NextRequest) {
 
     console.log('Running reminder check cron job...');
 
-    // Get events that need reminders
+    // Get events that need reminders (exclude archived events)
     const eventsNeedingReminders = await db
       .select()
       .from(events)
       .where(
         and(
           eq(events.reminderSent, false),
+          eq(events.isArchived, false),
           sql`${events.reminderDays} IS NOT NULL`,
           sql`DATE_PART('day', NOW() - ${events.date}::timestamp) >= ${events.reminderDays}`
         )

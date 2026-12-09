@@ -77,6 +77,18 @@ export default async function EditEventPage({
               />
               <p className="text-xs text-muted-foreground">Optional</p>
             </div>
+            <div className="flex items-center space-x-2 pt-2">
+              <input
+                type="checkbox"
+                id="isArchived"
+                name="isArchived"
+                defaultChecked={event.isArchived}
+                className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+              />
+              <Label htmlFor="isArchived" className="cursor-pointer">
+                Archive this event
+              </Label>
+            </div>
           </CardContent>
           <CardFooter className="flex justify-between">
             <Button variant="outline" asChild>

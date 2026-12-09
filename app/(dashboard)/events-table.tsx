@@ -20,7 +20,13 @@ import Fuse from 'fuse.js';
 import { EventItem } from './event';
 import { Event } from '@/lib/db';
 
-export function EventsTable({ events }: { events: Event[] }) {
+export function EventsTable({
+  events,
+  emptyMessage = 'No events yet. Add your first event to get started!'
+}: {
+  events: Event[];
+  emptyMessage?: string;
+}) {
   const [query, setQuery] = useState('');
 
   const fuse = useMemo(() => {
@@ -56,7 +62,7 @@ export function EventsTable({ events }: { events: Event[] }) {
       <CardContent>
         {events.length === 0 ? (
           <div className="text-center py-6 text-muted-foreground">
-            No events yet. Add your first event to get started!
+            {emptyMessage}
           </div>
         ) : filtered.length === 0 ? (
           <div className="text-center py-6 text-muted-foreground">

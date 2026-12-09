@@ -3,6 +3,9 @@
 import {
   createEvent,
   deleteEventById,
+  archiveEventById,
+  unarchiveEventById,
+  toggleArchiveEventById,
   updateEvent,
   deleteProductById,
   db,
@@ -73,6 +76,53 @@ export async function deleteEvent(formData: FormData) {
   revalidatePath('/');
 }
 
+export async function archiveEvent(formData: FormData) {
+  const session = await auth();
+  if (!session?.user?.email) {
+    throw new Error('You must be logged in to archive an event');
+  }
+
+  const id = Number(formData.get('id'));
+
+  await db
+    .update(events)
+    .set({ isArchived: true })
+    .where(eq(events.id, id));
+
+  revalidatePath('/');
+  revalidatePath(`/events/${id}`);
+}
+
+export async function unarchiveEvent(formData: FormData) {
+  const session = await auth();
+  if (!session?.user?.email) {
+    throw new Error('You must be logged in to unarchive an event');
+  }
+
+  const id = Number(formData.get('id'));
+
+  await db
+    .update(events)
+    .set({ isArchived: false })
+    .where(eq(events.id, id));
+
+  revalidatePath('/');
+  revalidatePath(`/events/${id}`);
+}
+
+export async function toggleArchiveEvent(formData: FormData) {
+  const session = await auth();
+  if (!session?.user?.email) {
+    throw new Error('You must be logged in to update an event');
+  }
+
+  const id = Number(formData.get('id'));
+
+  await toggleArchiveEventById(id);
+  revalidatePath('/');
+  revalidatePath(`/events/${id}`);
+}
+
 export async function deleteProduct(formData: FormData) {
   const session = await auth();
   if (!session?.user?.email) {
@@ -96,6 +146,7 @@ export async function editEvent(formData: FormData) {
   const dateStr = formData.get('date') as string;
   const reminderDaysStr = formData.get('reminderDays') as string | null;
   const reminderDays = reminderDaysStr ? Number(reminderDaysStr) : null;
+  const isArchivedRaw = formData.get('isArchived');
 
   if (!name || !dateStr) {
     throw new Error('Name and date are required');
@@ -107,14 +158,27 @@ export async function editEvent(formData: FormData) {
 
   const date = new Date(dateStr);
 
+  const updateValues: {
+    name: string;
+    date: string;
+    reminderDays: number | null;
+    reminderSent: boolean;
+    isArchived?: boolean;
+  } = {
+    name,
+    date: date.toISOString(),
+    reminderDays,
+    reminderSent: false // Reset reminder status when updating reminder settings
+  };
+
+  if (isArchivedRaw !== null) {
+    updateValues.isArchived =
+      isArchivedRaw === 'true' || isArchivedRaw === 'on';
+  }
+
   const result = await db
     .update(events)
-    .set({
-      name,
-      date: date.toISOString(),
-      reminderDays,
-      reminderSent: false // Reset reminder status when updating reminder settings
-    })
+    .set(updateValues)
     .where(eq(events.id, id))
     .returning();
 

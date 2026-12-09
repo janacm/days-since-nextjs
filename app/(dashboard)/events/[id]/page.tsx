@@ -9,11 +9,14 @@ import {
   Calendar,
   RotateCcw,
   TrendingUp,
-  Target
+  Target,
+  Archive,
+  ArchiveRestore
 } from 'lucide-react';
 import Link from 'next/link';
 import { formatDistanceToNow } from 'date-fns';
 import { AnalyticsCharts } from './analytics-charts';
+import { archiveEvent, unarchiveEvent } from '../../actions';
 
 interface EventAnalyticsPageProps {
   params: Promise<{
@@ -59,13 +62,29 @@ export default async function EventAnalyticsPage({
     return (
       <div className="space-y-6">
         {/* Header */}
-        <div className="flex items-center gap-4">
+        <div className="flex items-center justify-between">
           <Button variant="ghost" size="sm" asChild>
             <Link href="/">
               <ArrowLeft className="h-4 w-4 mr-2" />
               Back to Events
             </Link>
           </Button>
+          <form action={event.isArchived ? unarchiveEvent : archiveEvent}>
+            <input type="hidden" name="id" value={event.id} />
+            <Button variant="outline" size="sm" type="submit">
+              {event.isArchived ? (
+                <>
+                  <ArchiveRestore className="h-4 w-4 mr-2" />
+                  Unarchive Event
+                </>
+              ) : (
+                <>
+                  <Archive className="h-4 w-4 mr-2" />
+                  Archive Event
+                </>
+              )}
+            </Button>
+          </form>
         </div>
 
         {/* Event Info */}
@@ -74,6 +93,11 @@ export default async function EventAnalyticsPage({
             <CardTitle className="flex items-center gap-2">
               <Calendar className="h-5 w-5" />
               {event.name}
+              {event.isArchived && (
+                <Badge variant="outline" className="text-muted-foreground">
+                  Archived
+                </Badge>
+              )}
             </CardTitle>
             <div className="flex items-center gap-4 text-sm text-muted-foreground">
               <span>Started: {formattedDate}</span>

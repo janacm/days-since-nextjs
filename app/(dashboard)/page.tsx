@@ -15,6 +15,8 @@ export default async function DashboardPage() {
   }
 
   const events = await getEvents(session.user.email);
+  const activeEvents = events.filter((event) => !event.isArchived);
+  const archivedEvents = events.filter((event) => event.isArchived);
 
   return (
     <Tabs defaultValue="all">
@@ -26,6 +28,9 @@ export default async function DashboardPage() {
           </TabsTrigger>
           <TabsTrigger value="reminders">Has reminder</TabsTrigger>
           <TabsTrigger value="overdue">Is overdue</TabsTrigger>
+          <TabsTrigger value="archived">
+            Archived{archivedEvents.length > 0 ? ` (${archivedEvents.length})` : ''}
+          </TabsTrigger>
         </TabsList>
         <div className="ml-auto flex items-center gap-2">
           <Button size="sm" className="h-8 gap-1" asChild>
@@ -39,23 +44,31 @@ export default async function DashboardPage() {
         </div>
       </div>
       <TabsContent value="all">
-        <EventsTable events={events} />
+        <EventsTable events={activeEvents} />
       </TabsContent>
       <TabsContent value="recent">
-        <EventsTable events={events.slice(0, 5)} />
+        <EventsTable events={activeEvents.slice(0, 5)} />
       </TabsContent>
       <TabsContent value="reminders">
-        <EventsTable events={events.filter(event => event.reminderDays !== null)} />
+        <EventsTable
+          events={activeEvents.filter((event) => event.reminderDays !== null)}
+        />
       </TabsContent>
       <TabsContent value="overdue">
         <EventsTable
-          events={events.filter(event => {
+          events={activeEvents.filter((event) => {
             if (event.reminderDays === null) return false;
             const daysSince = Math.floor(
               (Date.now() - new Date(event.date).getTime()) / (1000 * 3600 * 24)
             );
             return daysSince >= event.reminderDays;
           })}
+        />
+      </TabsContent>
+      <TabsContent value="archived">
+        <EventsTable
+          events={archivedEvents}
+          emptyMessage="No archived events."
         />
       </TabsContent>
     </Tabs>

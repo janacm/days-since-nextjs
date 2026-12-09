@@ -4,11 +4,12 @@ import { sql } from 'drizzle-orm';
 async function main() {
   console.log('Running migrations...');
 
-  // Add reminder columns to events table
+  // Add reminder and archive columns to events table
   await db.execute(sql`
     ALTER TABLE events 
     ADD COLUMN IF NOT EXISTS reminder_days INTEGER,
-    ADD COLUMN IF NOT EXISTS reminder_sent BOOLEAN NOT NULL DEFAULT FALSE;
+    ADD COLUMN IF NOT EXISTS reminder_sent BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS is_archived BOOLEAN NOT NULL DEFAULT FALSE;
   `);
 
   console.log('Migrations completed successfully');

@@ -9,9 +9,20 @@ jest.mock('next/navigation', () => ({
   useRouter: jest.fn()
 }));
 
+// Mock DropdownMenu to render content in jsdom
+jest.mock('@/components/ui/dropdown-menu', () => ({
+  DropdownMenu: ({ children }: any) => <div>{children}</div>,
+  DropdownMenuTrigger: ({ children }: any) => <>{children}</>,
+  DropdownMenuContent: ({ children }: any) => <div>{children}</div>,
+  DropdownMenuItem: ({ children }: any) => <div>{children}</div>,
+  DropdownMenuLabel: ({ children }: any) => <div>{children}</div>
+}));
+
 // Mock the actions
 jest.mock('../actions', () => ({
   deleteEvent: jest.fn(),
+  archiveEvent: jest.fn(),
+  unarchiveEvent: jest.fn(),
   resetEvent: jest.fn(),
   resetEventWithDate: jest.fn()
 }));
@@ -41,7 +52,8 @@ describe('Event Navigation', () => {
     resetCount: 2,
     createdAt: new Date('2024-01-01'),
     reminderDays: null,
-    reminderSent: false
+    reminderSent: false,
+    isArchived: false
   };
 
   beforeEach(() => {
@@ -258,7 +270,8 @@ describe('Event Navigation Integration', () => {
       resetCount: 2,
       createdAt: new Date('2024-01-01'),
       reminderDays: null,
-      reminderSent: false
+      reminderSent: false,
+      isArchived: false
     };
 
     render(
@@ -275,5 +288,55 @@ describe('Event Navigation Integration', () => {
     expect(
       screen.getByText('Reset event (long press for custom date)')
     ).toBeInTheDocument();
+  });
+
+  it('renders archive option in dropdown for active event', () => {
+    const mockEvent: Event = {
+      id: 123,
+      userId: 'user123',
+      name: 'Active Event',
+      date: '2024-01-01T00:00:00.000Z',
+      resetCount: 0,
+      createdAt: new Date('2024-01-01'),
+      reminderDays: null,
+      reminderSent: false,
+      isArchived: false
+    };
+
+    render(
+      <table>
+        <tbody>
+          <EventItem event={mockEvent} />
+        </tbody>
+      </table>
+    );
+
+    expect(screen.getByRole('button', { name: /archive/i })).toBeInTheDocument();
+    expect(screen.queryByText('Archived')).not.toBeInTheDocument();
+  });
+
+  it('renders unarchive option and archived badge for archived event', () => {
+    const mockEvent: Event = {
+      id: 123,
+      userId: 'user123',
+      name: 'Archived Event',
+      date: '2024-01-01T00:00:00.000Z',
+      resetCount: 0,
+      createdAt: new Date('2024-01-01'),
+      reminderDays: null,
+      reminderSent: false,
+      isArchived: true
+    };
+
+    render(
+      <table>
+        <tbody>
+          <EventItem event={mockEvent} />
+        </tbody>
+      </table>
+    );
+
+    expect(screen.getByText('Archived')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /unarchive/i })).toBeInTheDocument();
   });
 });

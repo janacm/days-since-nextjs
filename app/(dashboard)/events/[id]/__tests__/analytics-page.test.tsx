@@ -15,6 +15,12 @@ jest.mock('@/lib/auth', () => ({
   auth: jest.fn()
 }));
 
+// Mock actions
+jest.mock('../../../actions', () => ({
+  archiveEvent: jest.fn(),
+  unarchiveEvent: jest.fn()
+}));
+
 // Mock database function
 jest.mock('@/lib/db', () => ({
   getEventAnalytics: jest.fn()
@@ -47,7 +53,8 @@ describe('EventAnalyticsPage', () => {
       resetCount: 3,
       createdAt: new Date('2024-01-01'),
       reminderDays: 14,
-      reminderSent: false
+      reminderSent: false,
+      isArchived: false
     },
     totalResets: 3,
     currentStreak: 10,
@@ -288,5 +295,43 @@ describe('EventAnalyticsPage', () => {
     expect(screen.getByText('times reset since start')).toBeInTheDocument();
     expect(screen.getByText('best performance')).toBeInTheDocument();
     expect(screen.getByText('days on average')).toBeInTheDocument();
+  });
+
+  it('renders archive button for active event', async () => {
+    mockAuth.mockResolvedValue({
+      user: { email: 'test@example.com' }
+    } as any);
+    mockGetEventAnalytics.mockResolvedValue(mockAnalyticsData as any);
+
+    const result = await EventAnalyticsPage({
+      params: Promise.resolve({ id: '1' })
+    });
+
+    render(result as React.ReactElement);
+
+    expect(screen.getByRole('button', { name: /archive event/i })).toBeInTheDocument();
+  });
+
+  it('renders unarchive button and archived badge for archived event', async () => {
+    mockAuth.mockResolvedValue({
+      user: { email: 'test@example.com' }
+    } as any);
+    const archivedData = {
+      ...mockAnalyticsData,
+      event: {
+        ...mockAnalyticsData.event,
+        isArchived: true
+      }
+    };
+    mockGetEventAnalytics.mockResolvedValue(archivedData as any);
+
+    const result = await EventAnalyticsPage({
+      params: Promise.resolve({ id: '1' })
+    });
+
+    render(result as React.ReactElement);
+
+    expect(screen.getByRole('button', { name: /unarchive event/i })).toBeInTheDocument();
+    expect(screen.getByText('Archived')).toBeInTheDocument();
   });
 });
