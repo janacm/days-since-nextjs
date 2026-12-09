@@ -1,8 +1,10 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { redirect } from 'next/navigation';
 import { auth } from '@/lib/auth';
 import { getEventAnalytics } from '@/lib/db';
+import { updateEventReminder } from '../../../actions';
 import EventAnalyticsPage from '../page';
 
 // Mock Next.js functions
@@ -20,6 +22,11 @@ jest.mock('@/lib/db', () => ({
   getEventAnalytics: jest.fn()
 }));
 
+// Mock the action used for updating reminders
+jest.mock('../../../actions', () => ({
+  updateEventReminder: jest.fn()
+}));
+
 // Mock the analytics charts component
 jest.mock('../analytics-charts', () => ({
   AnalyticsCharts: ({ event, currentStreak, totalResets }: any) => (
@@ -31,7 +38,7 @@ jest.mock('../analytics-charts', () => ({
   )
 }));
 
-const mockAuth = auth as jest.MockedFunction<typeof auth>;
+const mockAuth = auth as unknown as jest.Mock;
 const mockGetEventAnalytics = getEventAnalytics as jest.MockedFunction<
   typeof getEventAnalytics
 >;
@@ -47,7 +54,8 @@ describe('EventAnalyticsPage', () => {
       resetCount: 3,
       createdAt: new Date('2024-01-01'),
       reminderDays: 14,
-      reminderSent: false
+      reminderSent: false,
+      lastReminderSentAt: null
     },
     totalResets: 3,
     currentStreak: 10,
@@ -119,6 +127,10 @@ describe('EventAnalyticsPage', () => {
     render(result as React.ReactElement);
 
     expect(screen.getByText('Test Event')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Edit Event' })).toHaveAttribute(
+      'href',
+      '/edit/1'
+    );
     expect(screen.getByText('Days Since Reset')).toBeInTheDocument();
     expect(screen.getByText('10')).toBeInTheDocument(); // Current streak
     expect(screen.getByText('Total Resets')).toBeInTheDocument();
@@ -142,6 +154,49 @@ describe('EventAnalyticsPage', () => {
     render(result as React.ReactElement);
 
     expect(screen.getByText('Reminder every 14 days')).toBeInTheDocument();
+  });
+
+  it('includes reminder settings form', async () => {
+    mockAuth.mockResolvedValue({
+      user: { email: 'test@example.com' }
+    } as any);
+    mockGetEventAnalytics.mockResolvedValue(mockAnalyticsData as any);
+
+    const result = await EventAnalyticsPage({
+      params: Promise.resolve({ id: '1' })
+    });
+
+    render(result as React.ReactElement);
+
+    expect(screen.getByLabelText('Set a reminder')).toBeInTheDocument();
+    expect(
+      screen.getByLabelText('Remind me after (days)')
+    ).toBeInTheDocument();
+  });
+
+  it('shows reminder validation and confirms a successful save', async () => {
+    const user = userEvent.setup();
+    mockAuth.mockResolvedValue({ user: { email: 'test@example.com' } } as any);
+    mockGetEventAnalytics.mockResolvedValue({
+      ...mockAnalyticsData,
+      event: { ...mockAnalyticsData.event, reminderDays: null }
+    } as any);
+    const mockSave = jest.mocked(updateEventReminder);
+    mockSave
+      .mockResolvedValueOnce({ error: 'Event not found' })
+      .mockResolvedValueOnce(undefined);
+    const page = await EventAnalyticsPage({ params: Promise.resolve({ id: '1' }) });
+    render(page as React.ReactElement);
+
+    const days = screen.getByLabelText('Remind me after (days)');
+    expect(days).toBeDisabled();
+    await user.click(screen.getByRole('switch', { name: 'Set a reminder' }));
+    expect(days).toBeEnabled();
+    await user.type(days, '7');
+    await user.click(screen.getByRole('button', { name: 'Save Reminder' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Event not found');
+    await user.click(screen.getByRole('button', { name: 'Save Reminder' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Reminder settings saved.');
   });
 
   it('renders recent resets section when resets exist', async () => {
