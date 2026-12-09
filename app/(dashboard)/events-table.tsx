@@ -160,11 +160,16 @@ export function EventsTable({ events }: { events: Event[] }) {
             placeholder="Search events..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            onFocus={() =>
-              searchRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
-            }
+            onFocus={() => {
+              if (window.matchMedia?.('(max-width: 639px)').matches) {
+                searchRef.current?.scrollIntoView({
+                  block: 'start',
+                  behavior: 'smooth'
+                });
+              }
+            }}
             type="search"
-            className="mt-4 w-full md:max-w-sm text-base"
+            className="mt-4 w-full md:max-w-sm text-base scroll-mt-16 sm:scroll-mt-0"
           />
         )}
       </CardHeader>

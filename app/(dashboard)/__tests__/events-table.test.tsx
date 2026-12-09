@@ -23,7 +23,8 @@ const mockEvent: Event = {
 };
 
 describe('EventsTable search behavior', () => {
-  it('scrolls search into view on focus', () => {
+  it('scrolls search into view on focus on mobile viewports', () => {
+    window.matchMedia = jest.fn().mockReturnValue({ matches: true }) as unknown as typeof window.matchMedia;
     render(<EventsTable events={[mockEvent]} />);
 
     const input = screen.getByPlaceholderText('Search events...');
@@ -34,5 +35,18 @@ describe('EventsTable search behavior', () => {
     fireEvent.focus(input);
 
     expect(spy).toHaveBeenCalled();
+  });
+
+  it('does not scroll search into view on focus on desktop viewports', () => {
+    window.matchMedia = jest.fn().mockReturnValue({ matches: false }) as unknown as typeof window.matchMedia;
+    render(<EventsTable events={[mockEvent]} />);
+
+    const input = screen.getByPlaceholderText('Search events...');
+    const spy = jest.fn();
+    Object.defineProperty(input, 'scrollIntoView', { value: spy, writable: true });
+
+    fireEvent.focus(input);
+
+    expect(spy).not.toHaveBeenCalled();
   });
 });
