@@ -45,11 +45,6 @@ export function todayIsoDate(now: Date = new Date()): string {
   return toIsoDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
 }
 
-/** Complete days elapsed. Calendar dates can be stored ahead of the current instant. */
-export function elapsedDays(since: Date, now: Date = new Date()): number {
-  return Math.max(0, Math.floor((now.getTime() - since.getTime()) / 86_400_000));
-}
-
 /** Formats YYYY-MM-DD as "MMM DD, YYYY" (e.g. "Jul 07, 2025"). */
 export function formatDateDisplay(isoDate: string): string {
   const match = ISO_PATTERN.exec(isoDate);

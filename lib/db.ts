@@ -1,7 +1,5 @@
 import 'server-only';
 
-import { elapsedDays } from './date-input';
-
 import { neon } from '@neondatabase/serverless';
 import { drizzle } from 'drizzle-orm/neon-http';
 import {
@@ -300,7 +298,9 @@ export async function getEventAnalytics(eventId: number, userId: string) {
 
   // Calculate analytics
   const totalResets = resets.length;
-  const currentDaysSince = elapsedDays(new Date(event.date));
+  const currentDaysSince = Math.floor(
+    (new Date().getTime() - new Date(event.date).getTime()) / (1000 * 3600 * 24)
+  );
 
   // Calculate average days between resets
   let averageDaysBetweenResets = 0;

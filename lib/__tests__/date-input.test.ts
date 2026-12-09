@@ -1,5 +1,4 @@
 import {
-  elapsedDays,
   formatDateDisplay,
   parseDateInput,
   todayIsoDate
@@ -54,15 +53,6 @@ describe('date-input helpers', () => {
     it('returns an empty string for invalid input', () => {
       expect(formatDateDisplay('')).toBe('');
       expect(formatDateDisplay('2025-02-30')).toBe('');
-    });
-  });
-
-  describe('elapsedDays', () => {
-    it('shows zero before the stored UTC midnight of a selected local date', () => {
-      const date = new Date('2025-07-07');
-      const now = new Date('2025-07-07T08:00:00+10:00');
-      expect(elapsedDays(date, now)).toBe(0);
-      expect(elapsedDays(date, new Date('2025-07-08T23:59:59Z'))).toBe(1);
     });
   });
 

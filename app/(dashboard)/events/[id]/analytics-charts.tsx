@@ -2,7 +2,6 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { EventReset } from '@/lib/db';
-import { elapsedDays } from '@/lib/date-input';
 import {
   AreaChart,
   Area,
@@ -113,7 +112,9 @@ export function AnalyticsCharts({
 
       // Add current point (current count)
       const now = new Date();
-      const currentDays = elapsedDays(currentDate, now);
+      const currentDays = Math.floor(
+        (now.getTime() - currentDate.getTime()) / (1000 * 3600 * 24)
+      );
       chartData.push({
         date: now.toLocaleDateString('en-US', {
           month: 'short',

@@ -8,14 +8,12 @@ import { Label } from '@/components/ui/label';
 import { CardContent, CardFooter } from '@/components/ui/card';
 import Link from 'next/link';
 import { Checkbox } from '@/components/ui/checkbox';
-import { todayIsoDate } from '@/lib/date-input';
 
-// Use the browser calendar after hydration so the server timezone cannot set the default.
-function setLocalDateDefault(input: HTMLInputElement | null) {
-  if (input) input.defaultValue = todayIsoDate();
+interface AddEventFormProps {
+  defaultDate: string;
 }
 
-export function AddEventForm() {
+export function AddEventForm({ defaultDate }: AddEventFormProps) {
   const [message, setMessage] = useOptimistic('');
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -56,7 +54,7 @@ export function AddEventForm() {
             id="date"
             name="date"
             type="date"
-            ref={setLocalDateDefault}
+            defaultValue={defaultDate}
             required
             className="w-full text-base h-11"
           />
