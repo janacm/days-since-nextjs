@@ -1,5 +1,6 @@
 /* @jest-environment node */
 import { auth } from '@/lib/auth';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
@@ -44,7 +45,7 @@ jest.mock('@/lib/db', () => {
   };
 });
 
-import { addEvent, editEvent } from '../actions';
+import { addEvent, editEvent, updateEventReminder } from '../actions';
 import { events } from '@/lib/db';
 const mockAuth = auth as unknown as jest.Mock;
 
@@ -323,5 +324,37 @@ describe('blank names and missing events', () => {
       error: 'Event not found'
     });
     expect(redirect).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('updateEventReminder', () => {
+  it('uses the authenticated owner and event id in the update predicate', async () => {
+    const form = new FormData();
+    form.set('id', '1');
+    form.set('reminder', 'on');
+    form.set('reminderDays', '7');
+
+    await updateEventReminder(form);
+
+    const { mockSet, mockWhere } = (global as any).dbTestMocks;
+    expect(mockSet).toHaveBeenCalledWith({
+      reminderDays: 7,
+      reminderSent: false,
+      lastReminderSentAt: null
+    });
+    const query = new PgDialect().sqlToQuery(mockWhere.mock.calls[0][0]);
+    expect(query.sql).toContain('"events"."user_id"');
+    expect(query.params).toEqual([1, 'user@example.com']);
+  });
+
+  it('skips cache invalidation when the scoped update matches no event', async () => {
+    const form = new FormData();
+    form.set('id', '1');
+    const { mockReturning } = (global as any).dbTestMocks;
+    mockReturning.mockResolvedValueOnce([]);
+
+    await expect(updateEventReminder(form)).resolves.toEqual({ error: 'Event not found' });
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 });

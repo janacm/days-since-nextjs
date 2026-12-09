@@ -174,6 +174,45 @@ export async function editEvent(
   redirect('/');
 }
 
+export async function updateEventReminder(
+  formData: FormData
+): Promise<EventFormResult> {
+  const session = await auth();
+  if (!session?.user?.email) {
+    throw new Error('You must be logged in to update a reminder');
+  }
+
+  const id = Number(formData.get('id'));
+  if (!Number.isSafeInteger(id) || id < 1) {
+    return { error: 'Invalid event id' };
+  }
+
+  const reminderEnabled = formData.get('reminder') === 'on';
+  const reminderDays = reminderEnabled
+    ? Number(formData.get('reminderDays'))
+    : null;
+
+  if (
+    reminderDays !== null &&
+    (!Number.isInteger(reminderDays) || reminderDays < 1 || reminderDays > 2_147_483_647)
+  ) {
+    return { error: 'Enter a whole number of days for the reminder' };
+  }
+
+  const [updated] = await db
+    .update(events)
+    .set({ reminderDays, reminderSent: false, lastReminderSentAt: null })
+    .where(and(eq(events.id, id), eq(events.userId, session.user.email)))
+    .returning({ id: events.id });
+
+  if (!updated) {
+    return { error: 'Event not found' };
+  }
+
+  revalidatePath(`/events/${id}`);
+  revalidatePath('/');
+}
+
 export async function resetEvent(formData: FormData) {
   'use server';
   const id = formData.get('id') as string;

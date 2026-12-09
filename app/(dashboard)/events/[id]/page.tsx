@@ -14,6 +14,7 @@ import {
 import Link from 'next/link';
 import { formatDistanceToNow } from 'date-fns';
 import { AnalyticsCharts } from './analytics-charts';
+import { ReminderSettingsForm } from './reminder-settings-form';
 
 interface EventAnalyticsPageProps {
   params: Promise<{
@@ -108,6 +109,16 @@ export default async function EventAnalyticsPage({
               </div>
             </div>
           </CardHeader>
+        </Card>
+
+        {/* Reminder Settings */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Reminder Settings</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ReminderSettingsForm eventId={event.id} reminderDays={event.reminderDays} />
+          </CardContent>
         </Card>
 
         {/* Analytics Cards */}
