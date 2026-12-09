@@ -47,7 +47,8 @@ describe('EventAnalyticsPage', () => {
       resetCount: 3,
       createdAt: new Date('2024-01-01'),
       reminderDays: 14,
-      reminderSent: false
+      reminderSent: false,
+      lastReminderSentAt: null
     },
     totalResets: 3,
     currentStreak: 10,
@@ -119,6 +120,10 @@ describe('EventAnalyticsPage', () => {
     render(result as React.ReactElement);
 
     expect(screen.getByText('Test Event')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Edit Event' })).toHaveAttribute(
+      'href',
+      '/edit/1'
+    );
     expect(screen.getByText('Days Since Reset')).toBeInTheDocument();
     expect(screen.getByText('10')).toBeInTheDocument(); // Current streak
     expect(screen.getByText('Total Resets')).toBeInTheDocument();
@@ -198,23 +203,6 @@ describe('EventAnalyticsPage', () => {
     const backLink = screen.getByRole('link', { name: /back to events/i });
     expect(backLink).toBeInTheDocument();
     expect(backLink).toHaveAttribute('href', '/');
-  });
-
-  it('includes edit event link', async () => {
-    mockAuth.mockResolvedValue({
-      user: { email: 'test@example.com' }
-    } as any);
-    mockGetEventAnalytics.mockResolvedValue(mockAnalyticsData as any);
-
-    const result = await EventAnalyticsPage({
-      params: Promise.resolve({ id: '1' })
-    });
-
-    render(result as React.ReactElement);
-
-    const editLink = screen.getByRole('link', { name: /edit event/i });
-    expect(editLink).toBeInTheDocument();
-    expect(editLink).toHaveAttribute('href', '/edit/1');
   });
 
   it('renders analytics charts component', async () => {
