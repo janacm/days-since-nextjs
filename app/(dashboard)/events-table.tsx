@@ -15,7 +15,7 @@ import {
   CardDescription
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { ChevronUp, ChevronDown } from 'lucide-react';
 import Fuse from 'fuse.js';
 import { EventItem } from './event';
@@ -32,6 +32,7 @@ interface SortConfig {
 
 export function EventsTable({ events }: { events: Event[] }) {
   const [query, setQuery] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
   const [sortConfig, setSortConfig] = useState<SortConfig>({
     field: null,
     direction: 'asc'
@@ -155,11 +156,20 @@ export function EventsTable({ events }: { events: Event[] }) {
         </CardDescription>
         {events.length > 0 && (
           <Input
+            ref={searchRef}
             placeholder="Search events..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            onFocus={() => {
+              if (window.matchMedia?.('(max-width: 639px)').matches) {
+                searchRef.current?.scrollIntoView({
+                  block: 'start',
+                  behavior: 'smooth'
+                });
+              }
+            }}
             type="search"
-            className="mt-4 w-full md:max-w-sm text-base"
+            className="mt-4 w-full md:max-w-sm text-base scroll-mt-16 sm:scroll-mt-0"
           />
         )}
       </CardHeader>
