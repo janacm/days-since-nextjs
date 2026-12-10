@@ -469,7 +469,7 @@ describe('editEvent archive flag', () => {
     );
   });
 
-  it('leaves isArchived untouched when the field is absent', async () => {
+  it('unarchives when the checkbox is unchecked (field omitted)', async () => {
     const formData = new FormData();
     formData.append('id', '1');
     formData.append('name', 'Event');
@@ -477,8 +477,9 @@ describe('editEvent archive flag', () => {
 
     await editEvent(formData);
 
-    const setArg = (global as any).dbTestMocks.mockSet.mock.calls[0][0];
-    expect(setArg).not.toHaveProperty('isArchived');
+    expect((global as any).dbTestMocks.mockSet).toHaveBeenCalledWith(
+      expect.objectContaining({ isArchived: false })
+    );
   });
 });
 

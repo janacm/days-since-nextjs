@@ -194,7 +194,7 @@ export async function getEvents(userId: string): Promise<Event[]> {
   return result.map((event) => ({
     ...event,
     resetCount: 'resetCount' in event ? event.resetCount : 0,
-    isArchived: 'isArchived' in event && event.isArchived !== null ? event.isArchived : false
+    isArchived: event.isArchived ?? false
   }));
 }
 
@@ -245,53 +245,23 @@ export async function deleteEventById(id: number) {
   await db.delete(events).where(eq(events.id, id));
 }
 
-export async function archiveEventById(id: number) {
-  await db.update(events).set({ isArchived: true }).where(eq(events.id, id));
-}
-
-export async function unarchiveEventById(id: number) {
-  await db.update(events).set({ isArchived: false }).where(eq(events.id, id));
-}
-
-export async function toggleArchiveEventById(id: number) {
-  const [event] = await db
-    .select()
-    .from(events)
-    .where(eq(events.id, id))
-    .limit(1);
-
-  if (event) {
-    await db
-      .update(events)
-      .set({ isArchived: !event.isArchived })
-      .where(eq(events.id, id));
-  }
-}
-
 export async function updateEvent(
   id: number,
   name: string,
   date: Date,
-  reminderDays?: number | null,
-  isArchived?: boolean
+  reminderDays?: number | null
 ): Promise<Event> {
   // Convert Date to ISO string for Drizzle
   const dateStr = date.toISOString();
 
-  const setData: Record<string, any> = {
-    name,
-    date: dateStr,
-    reminderDays,
-    reminderSent: false // Reset reminder status when updating reminder settings
-  };
-
-  if (typeof isArchived === 'boolean') {
-    setData.isArchived = isArchived;
-  }
-
   const result = await db
     .update(events)
-    .set(setData)
+    .set({
+      name,
+      date: dateStr,
+      reminderDays,
+      reminderSent: false // Reset reminder status when updating reminder settings
+    })
     .where(eq(events.id, id))
     .returning();
 

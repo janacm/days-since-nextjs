@@ -216,7 +216,10 @@ export async function editEvent(
     disableResetsRaw === '1';
   const resettable = !disableResets;
   const reminderDays = reminderDaysStr ? Number(reminderDaysStr) : null;
+  // Like isPrivate, an unchecked checkbox is omitted from FormData, so absence
+  // means "not archived". The edit form always renders this checkbox.
   const isArchivedRaw = formData.get('isArchived');
+  const isArchived = isArchivedRaw === 'on' || isArchivedRaw === 'true';
 
   if (!name || !dateStr) {
     return { error: 'Name and date are required' };
@@ -240,7 +243,7 @@ export async function editEvent(
     lastReminderSentAt: null;
     isPrivate: boolean;
     resettable: boolean;
-    isArchived?: boolean;
+    isArchived: boolean;
   } = {
     name,
     date: date.toISOString(),
@@ -248,13 +251,9 @@ export async function editEvent(
     reminderSent: false, // Reset reminder status when updating reminder settings
     lastReminderSentAt: null,
     isPrivate,
-    resettable
+    resettable,
+    isArchived
   };
-
-  if (isArchivedRaw !== null) {
-    updateValues.isArchived =
-      isArchivedRaw === 'true' || isArchivedRaw === 'on';
-  }
 
   const updated = await db
     .update(events)
