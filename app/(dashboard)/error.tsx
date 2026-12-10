@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { Button } from '@/components/ui/button';
 
 export default function Error({
   error,
@@ -10,36 +11,24 @@ export default function Error({
   reset: () => void;
 }) {
   useEffect(() => {
-    // Log the error to an error reporting service
     console.error(error);
   }, [error]);
 
   return (
     <main className="p-4 md:p-6">
-      <div className="mb-8 space-y-4">
+      <div className="max-w-md space-y-4">
         <h1 className="font-semibold text-lg md:text-2xl">
-          Please complete setup
+          Unable to load dashboard
         </h1>
-        <p>
-          Inside the Vercel Postgres dashboard, create a table based on the
-          schema defined in this repository.
+        <p className="text-sm text-muted-foreground">
+          An unexpected error occurred while loading your events.
         </p>
-        <pre className="my-4 px-3 py-4 bg-muted text-muted-foreground rounded-lg max-w-2xl overflow-scroll flex text-wrap">
-          <code>
-            {`CREATE TABLE users (
-  id SERIAL PRIMARY KEY,
-  email VARCHAR(255) NOT NULL,
-  name VARCHAR(255),
-  username VARCHAR(255)
-);`}
-          </code>
-        </pre>
-        <p>Insert a row for testing:</p>
-        <pre className="my-4 px-3 py-4 bg-muted text-muted-foreground rounded-lg max-w-2xl overflow-scroll flex text-wrap">
-          <code>
-            {`INSERT INTO users (id, email, name, username) VALUES (1, 'me@site.com', 'Me', 'username');`}
-          </code>
-        </pre>
+        {error.digest && (
+          <p className="text-xs font-mono text-muted-foreground">
+            Error ID: {error.digest}
+          </p>
+        )}
+        <Button onClick={() => reset()}>Try again</Button>
       </div>
     </main>
   );
