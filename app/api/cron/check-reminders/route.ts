@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db, events } from '@/lib/db';
-import { sql, and, or, inArray } from 'drizzle-orm';
+import { sql, and, or, eq, inArray } from 'drizzle-orm';
 import nodemailer from 'nodemailer';
 
 // Create transporter for sending emails
@@ -44,12 +44,13 @@ export async function GET(request: NextRequest) {
       user: process.env.SMTP_USER ? '***configured***' : 'missing'
     });
 
-    // Get events that need reminders
+    // Get events that need reminders (exclude archived events)
     const eventsNeedingReminders = await db
       .select()
       .from(events)
       .where(
         and(
+          eq(events.isArchived, false),
           sql`${events.reminderDays} IS NOT NULL`,
           sql`EXTRACT(DAY FROM (NOW() - ${events.date}::timestamp)) >= ${events.reminderDays}`,
           or(

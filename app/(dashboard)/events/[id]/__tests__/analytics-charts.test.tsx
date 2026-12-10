@@ -30,7 +30,8 @@ describe('AnalyticsCharts', () => {
   const mockEvent = {
     id: 1,
     name: 'Test Event',
-    date: '2024-01-01T00:00:00.000Z'
+    date: '2024-01-01T00:00:00.000Z',
+    isArchived: false
   };
 
   const mockResets: EventReset[] = [
@@ -196,7 +197,8 @@ describe('AnalyticsCharts - Data Preparation', () => {
   const mockEvent = {
     id: 1,
     name: 'Test Event',
-    date: '2024-01-01T00:00:00.000Z'
+    date: '2024-01-01T00:00:00.000Z',
+    isArchived: false
   };
   const mockResets: EventReset[] = [
     {

@@ -3,7 +3,8 @@ import {
   pgTable,
   varchar,
   integer,
-  timestamp
+  timestamp,
+  boolean
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
@@ -20,7 +21,8 @@ export const events = pgTable('events', {
   userId: varchar('user_id', { length: 255 }).notNull(),
   name: varchar('name', { length: 255 }).notNull(),
   date: varchar('date', { length: 255 }).notNull(),
-  resetCount: integer('reset_count').notNull().default(0)
+  resetCount: integer('reset_count').notNull().default(0),
+  isArchived: boolean('is_archived').notNull().default(false)
 });
 
 export type EventReset = typeof eventResets.$inferSelect;

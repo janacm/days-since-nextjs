@@ -99,6 +99,47 @@ export async function deleteEvent(formData: FormData) {
   revalidatePath('/');
 }
 
+async function setEventArchived(
+  formData: FormData,
+  isArchived: boolean,
+  errorMessage: string
+) {
+  const session = await auth();
+  if (!session?.user?.email) {
+    throw new Error(errorMessage);
+  }
+
+  const id = Number(formData.get('id'));
+  if (!Number.isSafeInteger(id) || id < 1) {
+    throw new Error('Invalid event id');
+  }
+
+  // Only the owner may archive or unarchive an event.
+  await db
+    .update(events)
+    .set({ isArchived })
+    .where(and(eq(events.id, id), eq(events.userId, session.user.email)));
+
+  revalidatePath('/');
+  revalidatePath(`/events/${id}`);
+}
+
+export async function archiveEvent(formData: FormData) {
+  await setEventArchived(
+    formData,
+    true,
+    'You must be logged in to archive an event'
+  );
+}
+
+export async function unarchiveEvent(formData: FormData) {
+  await setEventArchived(
+    formData,
+    false,
+    'You must be logged in to unarchive an event'
+  );
+}
+
 export async function duplicateEvent(formData: FormData) {
   const session = await auth();
   if (!session?.user?.email) {
@@ -175,6 +216,10 @@ export async function editEvent(
     disableResetsRaw === '1';
   const resettable = !disableResets;
   const reminderDays = reminderDaysStr ? Number(reminderDaysStr) : null;
+  // Like isPrivate, an unchecked checkbox is omitted from FormData, so absence
+  // means "not archived". The edit form always renders this checkbox.
+  const isArchivedRaw = formData.get('isArchived');
+  const isArchived = isArchivedRaw === 'on' || isArchivedRaw === 'true';
 
   if (!name || !dateStr) {
     return { error: 'Name and date are required' };
@@ -190,17 +235,29 @@ export async function editEvent(
     return { error: DUPLICATE_EVENT_NAME_ERROR };
   }
 
+  const updateValues: {
+    name: string;
+    date: string;
+    reminderDays: number | null;
+    reminderSent: boolean;
+    lastReminderSentAt: null;
+    isPrivate: boolean;
+    resettable: boolean;
+    isArchived: boolean;
+  } = {
+    name,
+    date: date.toISOString(),
+    reminderDays,
+    reminderSent: false, // Reset reminder status when updating reminder settings
+    lastReminderSentAt: null,
+    isPrivate,
+    resettable,
+    isArchived
+  };
+
   const updated = await db
     .update(events)
-    .set({
-      name,
-      date: date.toISOString(),
-      reminderDays,
-      reminderSent: false, // Reset reminder status when updating reminder settings
-      lastReminderSentAt: null,
-      isPrivate,
-      resettable
-    })
+    .set(updateValues)
     // Only the owner may edit; the page checks this too, but the action can be
     // called directly.
     .where(and(eq(events.id, id), eq(events.userId, session.user.email)))

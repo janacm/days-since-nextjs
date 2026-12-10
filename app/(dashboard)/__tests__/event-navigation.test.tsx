@@ -4,6 +4,15 @@ import { useRouter } from 'next/navigation';
 import { EventItem } from '../event';
 import { Event } from '@/lib/db';
 
+// Mock DropdownMenu to render its content in jsdom
+jest.mock('@/components/ui/dropdown-menu', () => ({
+  DropdownMenu: ({ children }: any) => <div>{children}</div>,
+  DropdownMenuTrigger: ({ children }: any) => <>{children}</>,
+  DropdownMenuContent: ({ children }: any) => <div>{children}</div>,
+  DropdownMenuItem: ({ children }: any) => <div>{children}</div>,
+  DropdownMenuLabel: ({ children }: any) => <div>{children}</div>
+}));
+
 // Mock Next.js router
 jest.mock('next/navigation', () => ({
   useRouter: jest.fn()
@@ -12,6 +21,8 @@ jest.mock('next/navigation', () => ({
 // Mock the actions
 jest.mock('../actions', () => ({
   deleteEvent: jest.fn(),
+  archiveEvent: jest.fn(),
+  unarchiveEvent: jest.fn(),
   resetEvent: jest.fn(),
   resetEventWithDate: jest.fn()
 }));
@@ -44,7 +55,8 @@ describe('Event Navigation', () => {
     reminderSent: false,
     lastReminderSentAt: null,
     isPrivate: false,
-      resettable: true
+      resettable: true,
+      isArchived: false
   };
 
   beforeEach(() => {
@@ -174,7 +186,8 @@ describe('Event Navigation', () => {
       reminderSent: false,
       lastReminderSentAt: null,
       isPrivate: false,
-      resettable: true
+      resettable: true,
+      isArchived: false
     };
 
     // Mock current date to make reminder due
@@ -201,7 +214,8 @@ describe('Event Navigation', () => {
       reminderSent: false,
       lastReminderSentAt: null,
       isPrivate: false,
-      resettable: true
+      resettable: true,
+      isArchived: false
     };
 
     // Mock current date - 5 days after event start
@@ -255,6 +269,32 @@ describe('Event Navigation', () => {
 
     process.env.TZ = originalTZ;
   });
+
+  it('shows an archive action for an active event', () => {
+    render(
+      <table>
+        <tbody>
+          <EventItem event={mockEvent} />
+        </tbody>
+      </table>
+    );
+
+    expect(screen.getByRole('button', { name: /^archive$/i })).toBeInTheDocument();
+    expect(screen.queryByText('Archived')).not.toBeInTheDocument();
+  });
+
+  it('shows an unarchive action and Archived badge for an archived event', () => {
+    render(
+      <table>
+        <tbody>
+          <EventItem event={{ ...mockEvent, isArchived: true }} />
+        </tbody>
+      </table>
+    );
+
+    expect(screen.getByText('Archived')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /unarchive/i })).toBeInTheDocument();
+  });
 });
 
 describe('Event Navigation Integration', () => {
@@ -270,7 +310,8 @@ describe('Event Navigation Integration', () => {
       reminderSent: false,
       lastReminderSentAt: null,
       isPrivate: false,
-      resettable: true
+      resettable: true,
+      isArchived: false
     };
 
     render(

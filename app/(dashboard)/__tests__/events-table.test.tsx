@@ -22,7 +22,8 @@ const mockEvent: Event = {
   reminderSent: false,
   lastReminderSentAt: null,
   isPrivate: false,
-  resettable: true
+  resettable: true,
+  isArchived: false
 };
 
 describe('EventsTable search behavior', () => {

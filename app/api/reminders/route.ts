@@ -1,6 +1,6 @@
 import nodemailer from 'nodemailer';
 import { db, events } from '@/lib/db';
-import { and, or, sql, inArray } from 'drizzle-orm';
+import { and, or, eq, sql, inArray } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 
 // Initialize Nodemailer transporter
@@ -45,6 +45,7 @@ export async function POST() {
       .from(events)
       .where(
         and(
+          eq(events.isArchived, false),
           sql`${events.reminderDays} IS NOT NULL`,
           sql`EXTRACT(DAY FROM (NOW() - ${events.date}::timestamp)) >= ${events.reminderDays}`,
           or(

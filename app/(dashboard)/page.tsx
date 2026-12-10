@@ -15,6 +15,8 @@ export default async function DashboardPage() {
   }
 
   const events = await getEvents(session.user.email);
+  const activeEvents = events.filter((event) => !event.isArchived);
+  const archivedEvents = events.filter((event) => event.isArchived);
 
   return (
     <Tabs defaultValue="all" className="min-w-0">
@@ -32,6 +34,10 @@ export default async function DashboardPage() {
               Is overdue
             </TabsTrigger>
             <TabsTrigger value="private">Private</TabsTrigger>
+            <TabsTrigger value="archived" className="whitespace-nowrap">
+              Archived
+              {archivedEvents.length > 0 ? ` (${archivedEvents.length})` : ''}
+            </TabsTrigger>
           </TabsList>
         </div>
         <div className="shrink-0 sm:ml-auto">
@@ -50,19 +56,21 @@ export default async function DashboardPage() {
         </div>
       </div>
       <TabsContent value="all">
-        <EventsTable events={events.filter((event) => !event.isPrivate)} />
+        <EventsTable events={activeEvents.filter((event) => !event.isPrivate)} />
       </TabsContent>
       <TabsContent value="recent">
-        <EventsTable events={events.filter((event) => !event.isPrivate).slice(0, 5)} />
+        <EventsTable events={activeEvents.filter((event) => !event.isPrivate).slice(0, 5)} />
       </TabsContent>
       <TabsContent value="reminders">
         <EventsTable
-          events={events.filter((event) => !event.isPrivate && event.reminderDays !== null)}
+          events={activeEvents.filter(
+            (event) => !event.isPrivate && event.reminderDays !== null
+          )}
         />
       </TabsContent>
       <TabsContent value="overdue">
         <EventsTable
-          events={events.filter((event) => {
+          events={activeEvents.filter((event) => {
             if (event.isPrivate) return false;
             if (event.reminderDays === null) return false;
             const daysSince = Math.floor(
@@ -73,7 +81,13 @@ export default async function DashboardPage() {
         />
       </TabsContent>
       <TabsContent value="private">
-        <EventsTable events={events.filter((event) => event.isPrivate)} />
+        <EventsTable events={activeEvents.filter((event) => event.isPrivate)} />
+      </TabsContent>
+      <TabsContent value="archived">
+        <EventsTable
+          events={archivedEvents}
+          emptyMessage="No archived events."
+        />
       </TabsContent>
     </Tabs>
   );

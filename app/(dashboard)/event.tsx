@@ -8,10 +8,15 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
-import { MoreHorizontal, Bell } from 'lucide-react';
+import { MoreHorizontal, Bell, Archive, ArchiveRestore } from 'lucide-react';
 import { TableCell, TableRow } from '@/components/ui/table';
 import { Event } from '@/lib/db';
-import { deleteEvent, duplicateEvent } from './actions';
+import {
+  deleteEvent,
+  duplicateEvent,
+  archiveEvent,
+  unarchiveEvent
+} from './actions';
 import { formatDistanceToNow } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { ResetButton } from './reset-button';
@@ -54,6 +59,7 @@ export function EventItem({ event }: { event: Event }) {
   const hasReminder = typeof event.reminderDays === 'number';
   const isReminderDue =
     hasReminder &&
+    !event.isArchived &&
     daysSince >= (event.reminderDays ?? 0) &&
     !reminderSentToday;
 
@@ -85,13 +91,20 @@ export function EventItem({ event }: { event: Event }) {
 
   return (
     <TableRow
-      className="cursor-pointer hover:bg-muted/50 transition-colors"
+      className={`cursor-pointer hover:bg-muted/50 transition-colors ${
+        event.isArchived ? 'opacity-70 bg-muted/20' : ''
+      }`}
       onClick={handleRowClick}
     >
       <TableCell className="font-medium px-3 py-3 md:py-2">
         <div className="flex items-center gap-2">
           <span className="truncate">{event.name}</span>
-          {hasReminder && reminderBadgeText && (
+          {event.isArchived && (
+            <Badge variant="outline" className="shrink-0 text-muted-foreground">
+              Archived
+            </Badge>
+          )}
+          {!event.isArchived && hasReminder && reminderBadgeText && (
             <Badge variant={isReminderDue ? 'destructive' : 'secondary'} className="shrink-0">
               <Bell className="h-3 w-3 mr-1" />
               {reminderBadgeText}
@@ -137,6 +150,30 @@ export function EventItem({ event }: { event: Event }) {
                   <input type="hidden" name="id" value={event.id} />
                   <button type="submit" className="w-full text-left">
                     Duplicate
+                  </button>
+                </form>
+              </DropdownMenuItem>
+              <DropdownMenuItem>
+                <form
+                  action={event.isArchived ? unarchiveEvent : archiveEvent}
+                  className="w-full"
+                >
+                  <input type="hidden" name="id" value={event.id} />
+                  <button
+                    type="submit"
+                    className="w-full text-left flex items-center"
+                  >
+                    {event.isArchived ? (
+                      <>
+                        <ArchiveRestore className="h-4 w-4 mr-2" />
+                        Unarchive
+                      </>
+                    ) : (
+                      <>
+                        <Archive className="h-4 w-4 mr-2" />
+                        Archive
+                      </>
+                    )}
                   </button>
                 </form>
               </DropdownMenuItem>

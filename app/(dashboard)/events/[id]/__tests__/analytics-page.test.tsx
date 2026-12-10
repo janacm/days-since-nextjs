@@ -24,7 +24,9 @@ jest.mock('@/lib/db', () => ({
 
 // Mock the action used for updating reminders
 jest.mock('../../../actions', () => ({
-  updateEventReminder: jest.fn()
+  updateEventReminder: jest.fn(),
+  archiveEvent: jest.fn(),
+  unarchiveEvent: jest.fn()
 }));
 
 // Mock the analytics charts component
@@ -55,7 +57,8 @@ describe('EventAnalyticsPage', () => {
       createdAt: new Date('2024-01-01'),
       reminderDays: 14,
       reminderSent: false,
-      lastReminderSentAt: null
+      lastReminderSentAt: null,
+      isArchived: false
     },
     totalResets: 3,
     currentStreak: 10,
@@ -343,5 +346,44 @@ describe('EventAnalyticsPage', () => {
     expect(screen.getByText('times reset since start')).toBeInTheDocument();
     expect(screen.getByText('best performance')).toBeInTheDocument();
     expect(screen.getByText('days on average')).toBeInTheDocument();
+  });
+
+  it('renders archive button for an active event', async () => {
+    mockAuth.mockResolvedValue({
+      user: { email: 'test@example.com' }
+    } as any);
+    mockGetEventAnalytics.mockResolvedValue(mockAnalyticsData as any);
+
+    const result = await EventAnalyticsPage({
+      params: Promise.resolve({ id: '1' })
+    });
+
+    render(result as React.ReactElement);
+
+    expect(
+      screen.getByRole('button', { name: /^archive event$/i })
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Archived')).not.toBeInTheDocument();
+  });
+
+  it('renders unarchive button and Archived badge for an archived event', async () => {
+    mockAuth.mockResolvedValue({
+      user: { email: 'test@example.com' }
+    } as any);
+    mockGetEventAnalytics.mockResolvedValue({
+      ...mockAnalyticsData,
+      event: { ...mockAnalyticsData.event, isArchived: true }
+    } as any);
+
+    const result = await EventAnalyticsPage({
+      params: Promise.resolve({ id: '1' })
+    });
+
+    render(result as React.ReactElement);
+
+    expect(
+      screen.getByRole('button', { name: /unarchive event/i })
+    ).toBeInTheDocument();
+    expect(screen.getByText('Archived')).toBeInTheDocument();
   });
 });

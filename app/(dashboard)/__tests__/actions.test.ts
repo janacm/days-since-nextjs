@@ -57,7 +57,14 @@ jest.mock('@/lib/db', () => {
   };
 });
 
-import { addEvent, editEvent, duplicateEvent, updateEventReminder } from '../actions';
+import {
+  addEvent,
+  editEvent,
+  duplicateEvent,
+  updateEventReminder,
+  archiveEvent,
+  unarchiveEvent
+} from '../actions';
 import { events } from '@/lib/db';
 const mockAuth = auth as unknown as jest.Mock;
 
@@ -443,5 +450,87 @@ describe('updateEventReminder', () => {
 
     await expect(updateEventReminder(form)).resolves.toEqual({ error: 'Event not found' });
     expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe('editEvent archive flag', () => {
+  it('updates event with isArchived when provided', async () => {
+    const formData = new FormData();
+    formData.append('id', '1');
+    formData.append('name', 'Event');
+    formData.append('date', '2025-06-01');
+    formData.append('isArchived', 'true');
+
+    await editEvent(formData);
+
+    expect((global as any).dbTestMocks.mockUpdate).toHaveBeenCalledWith(events);
+    expect((global as any).dbTestMocks.mockSet).toHaveBeenCalledWith(
+      expect.objectContaining({ isArchived: true })
+    );
+  });
+
+  it('unarchives when the checkbox is unchecked (field omitted)', async () => {
+    const formData = new FormData();
+    formData.append('id', '1');
+    formData.append('name', 'Event');
+    formData.append('date', '2025-06-01');
+
+    await editEvent(formData);
+
+    expect((global as any).dbTestMocks.mockSet).toHaveBeenCalledWith(
+      expect.objectContaining({ isArchived: false })
+    );
+  });
+});
+
+describe('archiveEvent', () => {
+  it('archives an event by id', async () => {
+    const formData = new FormData();
+    formData.append('id', '1');
+
+    await archiveEvent(formData);
+
+    expect((global as any).dbTestMocks.mockUpdate).toHaveBeenCalledWith(events);
+    expect((global as any).dbTestMocks.mockSet).toHaveBeenCalledWith({
+      isArchived: true
+    });
+    expect(revalidatePath).toHaveBeenCalledWith('/');
+    expect(revalidatePath).toHaveBeenCalledWith('/events/1');
+  });
+
+  it('throws error when user is not logged in', async () => {
+    mockAuth.mockResolvedValue(null as any);
+    const formData = new FormData();
+    formData.append('id', '1');
+
+    await expect(archiveEvent(formData)).rejects.toThrow(
+      'You must be logged in to archive an event'
+    );
+  });
+});
+
+describe('unarchiveEvent', () => {
+  it('unarchives an event by id', async () => {
+    const formData = new FormData();
+    formData.append('id', '1');
+
+    await unarchiveEvent(formData);
+
+    expect((global as any).dbTestMocks.mockUpdate).toHaveBeenCalledWith(events);
+    expect((global as any).dbTestMocks.mockSet).toHaveBeenCalledWith({
+      isArchived: false
+    });
+    expect(revalidatePath).toHaveBeenCalledWith('/');
+    expect(revalidatePath).toHaveBeenCalledWith('/events/1');
+  });
+
+  it('throws error when user is not logged in', async () => {
+    mockAuth.mockResolvedValue(null as any);
+    const formData = new FormData();
+    formData.append('id', '1');
+
+    await expect(unarchiveEvent(formData)).rejects.toThrow(
+      'You must be logged in to unarchive an event'
+    );
   });
 });

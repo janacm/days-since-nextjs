@@ -8,9 +8,9 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
-import { MoreHorizontal, Bell } from 'lucide-react';
+import { MoreHorizontal, Bell, Archive, ArchiveRestore } from 'lucide-react';
 import { Event } from '@/lib/db';
-import { deleteEvent } from './actions';
+import { deleteEvent, archiveEvent, unarchiveEvent } from './actions';
 import { formatDistanceToNow } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { ResetButton } from './reset-button';
@@ -53,6 +53,7 @@ export function EventCard({ event }: { event: Event }) {
   const hasReminder = typeof event.reminderDays === 'number';
   const isReminderDue =
     hasReminder &&
+    !event.isArchived &&
     daysSince >= (event.reminderDays ?? 0) &&
     !reminderSentToday;
 
@@ -84,14 +85,21 @@ export function EventCard({ event }: { event: Event }) {
 
   return (
     <div
-      className="rounded-lg border bg-card p-4 cursor-pointer hover:bg-muted/50 transition-colors space-y-3"
+      className={`rounded-lg border bg-card p-4 cursor-pointer hover:bg-muted/50 transition-colors space-y-3 ${
+        event.isArchived ? 'opacity-70 bg-muted/20' : ''
+      }`}
       onClick={handleCardClick}
     >
       {/* Header: Name + Actions */}
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0 space-y-2">
           <h3 className="font-medium text-base truncate">{event.name}</h3>
-          {hasReminder && reminderBadgeText && (
+          {event.isArchived && (
+            <Badge variant="outline" className="inline-flex text-muted-foreground">
+              Archived
+            </Badge>
+          )}
+          {!event.isArchived && hasReminder && reminderBadgeText && (
             <Badge variant={isReminderDue ? 'destructive' : 'secondary'} className="inline-flex">
               <Bell className="h-3 w-3 mr-1" />
               {reminderBadgeText}
@@ -121,6 +129,30 @@ export function EventCard({ event }: { event: Event }) {
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <a href={`/edit/${event.id}`}>Edit</a>
+              </DropdownMenuItem>
+              <DropdownMenuItem>
+                <form
+                  action={event.isArchived ? unarchiveEvent : archiveEvent}
+                  className="w-full"
+                >
+                  <input type="hidden" name="id" value={event.id} />
+                  <button
+                    type="submit"
+                    className="w-full text-left flex items-center"
+                  >
+                    {event.isArchived ? (
+                      <>
+                        <ArchiveRestore className="h-4 w-4 mr-2" />
+                        Unarchive
+                      </>
+                    ) : (
+                      <>
+                        <Archive className="h-4 w-4 mr-2" />
+                        Archive
+                      </>
+                    )}
+                  </button>
+                </form>
               </DropdownMenuItem>
               <DropdownMenuItem>
                 <form action={deleteEvent}>

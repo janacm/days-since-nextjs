@@ -120,6 +120,21 @@ export default async function EditEventPage({
                 it.
               </p>
             </div>
+            <div className="space-y-1.5 md:space-y-2">
+              <div className="flex items-center gap-2 min-h-[44px]">
+                <Checkbox
+                  id="isArchived"
+                  name="isArchived"
+                  defaultChecked={!!event.isArchived}
+                  className="h-5 w-5"
+                />
+                <Label htmlFor="isArchived" className="cursor-pointer">Archive this event</Label>
+              </div>
+              <p className="text-xs text-muted-foreground break-words min-w-0">
+                Archived events are hidden from the main tabs, appear under the
+                Archived tab, and do not send reminders.
+              </p>
+            </div>
           </CardContent>
           <CardFooter className="flex justify-between gap-2 p-4 md:p-6">
             <Button variant="outline" asChild className="h-11 min-w-[44px] px-4">

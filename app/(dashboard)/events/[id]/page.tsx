@@ -9,12 +9,15 @@ import {
   Calendar,
   RotateCcw,
   TrendingUp,
-  Target
+  Target,
+  Archive,
+  ArchiveRestore
 } from 'lucide-react';
 import Link from 'next/link';
 import { formatDistanceToNow } from 'date-fns';
 import { AnalyticsCharts } from './analytics-charts';
 import { ReminderSettingsForm } from './reminder-settings-form';
+import { archiveEvent, unarchiveEvent } from '../../actions';
 
 interface EventAnalyticsPageProps {
   params: Promise<{
@@ -77,9 +80,27 @@ export default async function EventAnalyticsPage({
               {event.name}
             </h1>
           </div>
-          <Button variant="secondary" size="sm" asChild>
-            <Link href={`/edit/${event.id}`}>Edit Event</Link>
-          </Button>
+          <div className="flex items-center gap-2">
+            <form action={event.isArchived ? unarchiveEvent : archiveEvent}>
+              <input type="hidden" name="id" value={event.id} />
+              <Button variant="outline" size="sm" type="submit">
+                {event.isArchived ? (
+                  <>
+                    <ArchiveRestore className="h-4 w-4 mr-2" />
+                    Unarchive Event
+                  </>
+                ) : (
+                  <>
+                    <Archive className="h-4 w-4 mr-2" />
+                    Archive Event
+                  </>
+                )}
+              </Button>
+            </form>
+            <Button variant="secondary" size="sm" asChild>
+              <Link href={`/edit/${event.id}`}>Edit Event</Link>
+            </Button>
+          </div>
         </div>
 
         {/* Event Info */}
@@ -97,6 +118,14 @@ export default async function EventAnalyticsPage({
                   <span className="text-base text-muted-foreground">
                     Started: {formattedDate}
                   </span>
+                  {event.isArchived && (
+                    <Badge
+                      variant="outline"
+                      className="text-base px-4 py-1.5 text-muted-foreground"
+                    >
+                      Archived
+                    </Badge>
+                  )}
                   {event.reminderDays && (
                     <Badge
                       variant="secondary"

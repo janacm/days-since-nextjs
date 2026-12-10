@@ -61,7 +61,9 @@ export const events = pgTable('events', {
   // Whether the event is private to the user and hidden from public views
   isPrivate: boolean('is_private').notNull().default(false),
   // Whether the event can be reset by the user (true by default)
-  resettable: boolean('resettable').notNull().default(true)
+  resettable: boolean('resettable').notNull().default(true),
+  // Whether the event is archived (hidden from the main lists and reminders)
+  isArchived: boolean('is_archived').notNull().default(false)
 });
 
 export const eventResets = pgTable('event_resets', {
@@ -191,7 +193,8 @@ export async function getEvents(userId: string): Promise<Event[]> {
   // Add default value for resetCount if it's missing
   return result.map((event) => ({
     ...event,
-    resetCount: 'resetCount' in event ? event.resetCount : 0
+    resetCount: 'resetCount' in event ? event.resetCount : 0,
+    isArchived: event.isArchived ?? false
   }));
 }
 

@@ -30,7 +30,13 @@ interface SortConfig {
   direction: SortDirection;
 }
 
-export function EventsTable({ events }: { events: Event[] }) {
+export function EventsTable({
+  events,
+  emptyMessage = 'No events yet. Add your first event to get started!'
+}: {
+  events: Event[];
+  emptyMessage?: string;
+}) {
   const [query, setQuery] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
   const [sortConfig, setSortConfig] = useState<SortConfig>({
@@ -176,7 +182,7 @@ export function EventsTable({ events }: { events: Event[] }) {
       <CardContent className="p-4 md:p-6">
         {events.length === 0 ? (
           <div className="text-center py-6 text-muted-foreground">
-            No events yet. Add your first event to get started!
+            {emptyMessage}
           </div>
         ) : sortedAndFiltered.length === 0 ? (
           <div className="text-center py-6 text-muted-foreground">
