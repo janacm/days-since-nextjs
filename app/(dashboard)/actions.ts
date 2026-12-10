@@ -110,7 +110,7 @@ async function setEventArchived(
   }
 
   const id = Number(formData.get('id'));
-  if (!Number.isInteger(id)) {
+  if (!Number.isSafeInteger(id) || id < 1) {
     throw new Error('Invalid event id');
   }
 
