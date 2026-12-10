@@ -1,8 +1,10 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { redirect } from 'next/navigation';
 import { auth } from '@/lib/auth';
 import { getEventAnalytics } from '@/lib/db';
+import { updateEventReminder } from '../../../actions';
 import EventAnalyticsPage from '../page';
 
 // Mock Next.js functions
@@ -15,15 +17,16 @@ jest.mock('@/lib/auth', () => ({
   auth: jest.fn()
 }));
 
-// Mock actions
-jest.mock('../../../actions', () => ({
-  archiveEvent: jest.fn(),
-  unarchiveEvent: jest.fn()
-}));
-
 // Mock database function
 jest.mock('@/lib/db', () => ({
   getEventAnalytics: jest.fn()
+}));
+
+// Mock the action used for updating reminders
+jest.mock('../../../actions', () => ({
+  updateEventReminder: jest.fn(),
+  archiveEvent: jest.fn(),
+  unarchiveEvent: jest.fn()
 }));
 
 // Mock the analytics charts component
@@ -37,7 +40,7 @@ jest.mock('../analytics-charts', () => ({
   )
 }));
 
-const mockAuth = auth as jest.MockedFunction<typeof auth>;
+const mockAuth = auth as unknown as jest.Mock;
 const mockGetEventAnalytics = getEventAnalytics as jest.MockedFunction<
   typeof getEventAnalytics
 >;
@@ -54,6 +57,7 @@ describe('EventAnalyticsPage', () => {
       createdAt: new Date('2024-01-01'),
       reminderDays: 14,
       reminderSent: false,
+      lastReminderSentAt: null,
       isArchived: false
     },
     totalResets: 3,
@@ -126,6 +130,10 @@ describe('EventAnalyticsPage', () => {
     render(result as React.ReactElement);
 
     expect(screen.getByText('Test Event')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Edit Event' })).toHaveAttribute(
+      'href',
+      '/edit/1'
+    );
     expect(screen.getByText('Days Since Reset')).toBeInTheDocument();
     expect(screen.getByText('10')).toBeInTheDocument(); // Current streak
     expect(screen.getByText('Total Resets')).toBeInTheDocument();
@@ -149,6 +157,49 @@ describe('EventAnalyticsPage', () => {
     render(result as React.ReactElement);
 
     expect(screen.getByText('Reminder every 14 days')).toBeInTheDocument();
+  });
+
+  it('includes reminder settings form', async () => {
+    mockAuth.mockResolvedValue({
+      user: { email: 'test@example.com' }
+    } as any);
+    mockGetEventAnalytics.mockResolvedValue(mockAnalyticsData as any);
+
+    const result = await EventAnalyticsPage({
+      params: Promise.resolve({ id: '1' })
+    });
+
+    render(result as React.ReactElement);
+
+    expect(screen.getByLabelText('Set a reminder')).toBeInTheDocument();
+    expect(
+      screen.getByLabelText('Remind me after (days)')
+    ).toBeInTheDocument();
+  });
+
+  it('shows reminder validation and confirms a successful save', async () => {
+    const user = userEvent.setup();
+    mockAuth.mockResolvedValue({ user: { email: 'test@example.com' } } as any);
+    mockGetEventAnalytics.mockResolvedValue({
+      ...mockAnalyticsData,
+      event: { ...mockAnalyticsData.event, reminderDays: null }
+    } as any);
+    const mockSave = jest.mocked(updateEventReminder);
+    mockSave
+      .mockResolvedValueOnce({ error: 'Event not found' })
+      .mockResolvedValueOnce(undefined);
+    const page = await EventAnalyticsPage({ params: Promise.resolve({ id: '1' }) });
+    render(page as React.ReactElement);
+
+    const days = screen.getByLabelText('Remind me after (days)');
+    expect(days).toBeDisabled();
+    await user.click(screen.getByRole('switch', { name: 'Set a reminder' }));
+    expect(days).toBeEnabled();
+    await user.type(days, '7');
+    await user.click(screen.getByRole('button', { name: 'Save Reminder' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Event not found');
+    await user.click(screen.getByRole('button', { name: 'Save Reminder' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Reminder settings saved.');
   });
 
   it('renders recent resets section when resets exist', async () => {
@@ -297,7 +348,7 @@ describe('EventAnalyticsPage', () => {
     expect(screen.getByText('days on average')).toBeInTheDocument();
   });
 
-  it('renders archive button for active event', async () => {
+  it('renders archive button for an active event', async () => {
     mockAuth.mockResolvedValue({
       user: { email: 'test@example.com' }
     } as any);
@@ -309,21 +360,20 @@ describe('EventAnalyticsPage', () => {
 
     render(result as React.ReactElement);
 
-    expect(screen.getByRole('button', { name: /archive event/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /^archive event$/i })
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Archived')).not.toBeInTheDocument();
   });
 
-  it('renders unarchive button and archived badge for archived event', async () => {
+  it('renders unarchive button and Archived badge for an archived event', async () => {
     mockAuth.mockResolvedValue({
       user: { email: 'test@example.com' }
     } as any);
-    const archivedData = {
+    mockGetEventAnalytics.mockResolvedValue({
       ...mockAnalyticsData,
-      event: {
-        ...mockAnalyticsData.event,
-        isArchived: true
-      }
-    };
-    mockGetEventAnalytics.mockResolvedValue(archivedData as any);
+      event: { ...mockAnalyticsData.event, isArchived: true }
+    } as any);
 
     const result = await EventAnalyticsPage({
       params: Promise.resolve({ id: '1' })
@@ -331,7 +381,9 @@ describe('EventAnalyticsPage', () => {
 
     render(result as React.ReactElement);
 
-    expect(screen.getByRole('button', { name: /unarchive event/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /unarchive event/i })
+    ).toBeInTheDocument();
     expect(screen.getByText('Archived')).toBeInTheDocument();
   });
 });

@@ -11,7 +11,12 @@ import {
 import { MoreHorizontal, Bell, Archive, ArchiveRestore } from 'lucide-react';
 import { TableCell, TableRow } from '@/components/ui/table';
 import { Event } from '@/lib/db';
-import { deleteEvent, archiveEvent, unarchiveEvent } from './actions';
+import {
+  deleteEvent,
+  duplicateEvent,
+  archiveEvent,
+  unarchiveEvent
+} from './actions';
 import { formatDistanceToNow } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { ResetButton } from './reset-button';
@@ -22,13 +27,23 @@ export function EventItem({ event }: { event: Event }) {
   const router = useRouter();
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
 
+  const now = new Date();
+  const eventDate = new Date(event.date);
+
   // Calculate days since
   const daysSince = Math.floor(
-    (new Date().getTime() - new Date(event.date).getTime()) / (1000 * 3600 * 24)
+    (now.getTime() - eventDate.getTime()) / (1000 * 3600 * 24)
   );
 
+  const lastReminderSentAt = event.lastReminderSentAt
+    ? new Date(event.lastReminderSentAt)
+    : null;
+  const reminderSentToday =
+    lastReminderSentAt !== null &&
+    lastReminderSentAt.toDateString() === now.toDateString();
+
   // Format the date
-  const formattedDate = new Date(event.date).toLocaleDateString('en-US', {
+  const formattedDate = eventDate.toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
@@ -36,16 +51,29 @@ export function EventItem({ event }: { event: Event }) {
   });
 
   // Get relative time (e.g., "2 months ago")
-  const relativeTime = formatDistanceToNow(new Date(event.date), {
+  const relativeTime = formatDistanceToNow(eventDate, {
     addSuffix: true
   });
 
   // Check if reminder is due
+  const hasReminder = typeof event.reminderDays === 'number';
   const isReminderDue =
+    hasReminder &&
     !event.isArchived &&
-    event.reminderDays &&
-    daysSince >= event.reminderDays &&
-    !event.reminderSent;
+    daysSince >= (event.reminderDays ?? 0) &&
+    !reminderSentToday;
+
+  let reminderBadgeText: string | null = null;
+  if (hasReminder) {
+    if (isReminderDue) {
+      reminderBadgeText = 'Reminder due!';
+    } else if (reminderSentToday) {
+      reminderBadgeText = 'Reminder sent today';
+    } else {
+      const remaining = (event.reminderDays ?? 0) - daysSince;
+      reminderBadgeText = `Remind in ${Math.max(remaining, 0)} days`;
+    }
+  }
 
   const handleRowClick = (e: React.MouseEvent) => {
     // Don't navigate if clicking on buttons or dropdown
@@ -68,84 +96,98 @@ export function EventItem({ event }: { event: Event }) {
       }`}
       onClick={handleRowClick}
     >
-      <TableCell className="font-medium">
+      <TableCell className="font-medium px-3 py-3 md:py-2">
         <div className="flex items-center gap-2">
-          {event.name}
-          {event.isArchived ? (
-            <Badge variant="outline" className="text-muted-foreground">
+          <span className="truncate">{event.name}</span>
+          {event.isArchived && (
+            <Badge variant="outline" className="shrink-0 text-muted-foreground">
               Archived
             </Badge>
-          ) : event.reminderDays ? (
-            <Badge variant={isReminderDue ? 'destructive' : 'secondary'}>
+          )}
+          {!event.isArchived && hasReminder && reminderBadgeText && (
+            <Badge variant={isReminderDue ? 'destructive' : 'secondary'} className="shrink-0">
               <Bell className="h-3 w-3 mr-1" />
-              {isReminderDue
-                ? 'Reminder due!'
-                : `Remind in ${event.reminderDays - daysSince} days`}
+              {reminderBadgeText}
             </Badge>
-          ) : null}
+          )}
         </div>
       </TableCell>
-      <TableCell>{formattedDate}</TableCell>
-      <TableCell className="text-center">
+      <TableCell className="whitespace-nowrap px-3 py-3 md:py-2">{formattedDate}</TableCell>
+      <TableCell className="text-center whitespace-nowrap px-3 py-3 md:py-2">
         <span className="text-lg font-bold">{daysSince}</span>
       </TableCell>
-      <TableCell className="hidden md:table-cell text-muted-foreground">
+      <TableCell className="hidden md:table-cell text-muted-foreground whitespace-nowrap px-3 py-3 md:py-2">
         {relativeTime}
       </TableCell>
-      <TableCell className="flex items-center gap-2">
-        <ResetButton eventId={event.id} onOpenChange={setIsResetModalOpen} />
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button aria-haspopup="true" size="icon" variant="ghost">
-              <MoreHorizontal className="h-4 w-4" />
-              <span className="sr-only">Toggle menu</span>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-            <DropdownMenuItem asChild>
-              <a href={`/events/${event.id}`}>View Analytics</a>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <a href={`/edit/${event.id}`}>Edit</a>
-            </DropdownMenuItem>
-            <DropdownMenuItem>
-              <form
-                action={event.isArchived ? unarchiveEvent : archiveEvent}
-                className="w-full"
+      <TableCell className="px-3 py-3 md:py-2">
+        <div className="flex items-center gap-2">
+          {/* Hide reset UI when resets are disabled */}
+          {event.resettable !== false && (
+            <ResetButton eventId={event.id} onOpenChange={setIsResetModalOpen} />
+          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button 
+                aria-haspopup="true" 
+                size="icon" 
+                variant="ghost"
+                className="h-10 w-10 min-w-[44px] focus-visible:ring-2"
               >
-                <input type="hidden" name="id" value={event.id} />
-                <button
-                  type="submit"
-                  className="w-full text-left flex items-center"
+                <MoreHorizontal className="h-4 w-4" />
+                <span className="sr-only">Toggle menu</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>Actions</DropdownMenuLabel>
+              <DropdownMenuItem asChild>
+                <a href={`/events/${event.id}`}>View Analytics</a>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <a href={`/edit/${event.id}`}>Edit</a>
+              </DropdownMenuItem>
+              <DropdownMenuItem>
+                <form action={duplicateEvent}>
+                  <input type="hidden" name="id" value={event.id} />
+                  <button type="submit" className="w-full text-left">
+                    Duplicate
+                  </button>
+                </form>
+              </DropdownMenuItem>
+              <DropdownMenuItem>
+                <form
+                  action={event.isArchived ? unarchiveEvent : archiveEvent}
+                  className="w-full"
                 >
-                  {event.isArchived ? (
-                    <>
-                      <ArchiveRestore className="h-4 w-4 mr-2" />
-                      Unarchive
-                    </>
-                  ) : (
-                    <>
-                      <Archive className="h-4 w-4 mr-2" />
-                      Archive
-                    </>
-                  )}
-                </button>
-              </form>
-            </DropdownMenuItem>
-            <DropdownMenuItem>
-              <form action={deleteEvent} className="w-full">
-                <input type="hidden" name="id" value={event.id} />
-                <button
-                  type="submit"
-                  className="w-full text-left text-destructive"
-                >
-                  Delete
-                </button>
-              </form>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+                  <input type="hidden" name="id" value={event.id} />
+                  <button
+                    type="submit"
+                    className="w-full text-left flex items-center"
+                  >
+                    {event.isArchived ? (
+                      <>
+                        <ArchiveRestore className="h-4 w-4 mr-2" />
+                        Unarchive
+                      </>
+                    ) : (
+                      <>
+                        <Archive className="h-4 w-4 mr-2" />
+                        Archive
+                      </>
+                    )}
+                  </button>
+                </form>
+              </DropdownMenuItem>
+              <DropdownMenuItem>
+                <form action={deleteEvent}>
+                  <input type="hidden" name="id" value={event.id} />
+                  <button type="submit" className="w-full text-left">
+                    Delete
+                  </button>
+                </form>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </TableCell>
     </TableRow>
   );

@@ -4,18 +4,18 @@ import { useRouter } from 'next/navigation';
 import { EventItem } from '../event';
 import { Event } from '@/lib/db';
 
-// Mock Next.js router
-jest.mock('next/navigation', () => ({
-  useRouter: jest.fn()
-}));
-
-// Mock DropdownMenu to render content in jsdom
+// Mock DropdownMenu to render its content in jsdom
 jest.mock('@/components/ui/dropdown-menu', () => ({
   DropdownMenu: ({ children }: any) => <div>{children}</div>,
   DropdownMenuTrigger: ({ children }: any) => <>{children}</>,
   DropdownMenuContent: ({ children }: any) => <div>{children}</div>,
   DropdownMenuItem: ({ children }: any) => <div>{children}</div>,
   DropdownMenuLabel: ({ children }: any) => <div>{children}</div>
+}));
+
+// Mock Next.js router
+jest.mock('next/navigation', () => ({
+  useRouter: jest.fn()
 }));
 
 // Mock the actions
@@ -53,7 +53,10 @@ describe('Event Navigation', () => {
     createdAt: new Date('2024-01-01'),
     reminderDays: null,
     reminderSent: false,
-    isArchived: false
+    lastReminderSentAt: null,
+    isPrivate: false,
+      resettable: true,
+      isArchived: false
   };
 
   beforeEach(() => {
@@ -180,7 +183,11 @@ describe('Event Navigation', () => {
     const eventWithReminder: Event = {
       ...mockEvent,
       reminderDays: 5,
-      reminderSent: false
+      reminderSent: false,
+      lastReminderSentAt: null,
+      isPrivate: false,
+      resettable: true,
+      isArchived: false
     };
 
     // Mock current date to make reminder due
@@ -204,7 +211,11 @@ describe('Event Navigation', () => {
     const eventWithReminder: Event = {
       ...mockEvent,
       reminderDays: 10,
-      reminderSent: false
+      reminderSent: false,
+      lastReminderSentAt: null,
+      isPrivate: false,
+      resettable: true,
+      isArchived: false
     };
 
     // Mock current date - 5 days after event start
@@ -258,6 +269,32 @@ describe('Event Navigation', () => {
 
     process.env.TZ = originalTZ;
   });
+
+  it('shows an archive action for an active event', () => {
+    render(
+      <table>
+        <tbody>
+          <EventItem event={mockEvent} />
+        </tbody>
+      </table>
+    );
+
+    expect(screen.getByRole('button', { name: /^archive$/i })).toBeInTheDocument();
+    expect(screen.queryByText('Archived')).not.toBeInTheDocument();
+  });
+
+  it('shows an unarchive action and Archived badge for an archived event', () => {
+    render(
+      <table>
+        <tbody>
+          <EventItem event={{ ...mockEvent, isArchived: true }} />
+        </tbody>
+      </table>
+    );
+
+    expect(screen.getByText('Archived')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /unarchive/i })).toBeInTheDocument();
+  });
 });
 
 describe('Event Navigation Integration', () => {
@@ -271,6 +308,9 @@ describe('Event Navigation Integration', () => {
       createdAt: new Date('2024-01-01'),
       reminderDays: null,
       reminderSent: false,
+      lastReminderSentAt: null,
+      isPrivate: false,
+      resettable: true,
       isArchived: false
     };
 
@@ -288,55 +328,5 @@ describe('Event Navigation Integration', () => {
     expect(
       screen.getByText('Reset event (long press for custom date)')
     ).toBeInTheDocument();
-  });
-
-  it('renders archive option in dropdown for active event', () => {
-    const mockEvent: Event = {
-      id: 123,
-      userId: 'user123',
-      name: 'Active Event',
-      date: '2024-01-01T00:00:00.000Z',
-      resetCount: 0,
-      createdAt: new Date('2024-01-01'),
-      reminderDays: null,
-      reminderSent: false,
-      isArchived: false
-    };
-
-    render(
-      <table>
-        <tbody>
-          <EventItem event={mockEvent} />
-        </tbody>
-      </table>
-    );
-
-    expect(screen.getByRole('button', { name: /archive/i })).toBeInTheDocument();
-    expect(screen.queryByText('Archived')).not.toBeInTheDocument();
-  });
-
-  it('renders unarchive option and archived badge for archived event', () => {
-    const mockEvent: Event = {
-      id: 123,
-      userId: 'user123',
-      name: 'Archived Event',
-      date: '2024-01-01T00:00:00.000Z',
-      resetCount: 0,
-      createdAt: new Date('2024-01-01'),
-      reminderDays: null,
-      reminderSent: false,
-      isArchived: true
-    };
-
-    render(
-      <table>
-        <tbody>
-          <EventItem event={mockEvent} />
-        </tbody>
-      </table>
-    );
-
-    expect(screen.getByText('Archived')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /unarchive/i })).toBeInTheDocument();
   });
 });

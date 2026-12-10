@@ -15,7 +15,7 @@ import {
   varchar,
   boolean
 } from 'drizzle-orm/pg-core';
-import { count, eq, ilike, desc, sql, and } from 'drizzle-orm';
+import { count, eq, ne, ilike, desc, sql, and } from 'drizzle-orm';
 import { createInsertSchema } from 'drizzle-zod';
 
 // Define the schema
@@ -57,6 +57,12 @@ export const events = pgTable('events', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
   reminderDays: integer('reminder_days'),
   reminderSent: boolean('reminder_sent').notNull().default(false),
+  lastReminderSentAt: timestamp('last_reminder_sent_at'),
+  // Whether the event is private to the user and hidden from public views
+  isPrivate: boolean('is_private').notNull().default(false),
+  // Whether the event can be reset by the user (true by default)
+  resettable: boolean('resettable').notNull().default(true),
+  // Whether the event is archived (hidden from the main lists and reminders)
   isArchived: boolean('is_archived').notNull().default(false)
 });
 
@@ -184,12 +190,35 @@ export async function getEvents(userId: string): Promise<Event[]> {
     .where(eq(events.userId, userId))
     .orderBy(sql`${events.date} DESC`);
 
-  // Add default value for resetCount and isArchived if missing
+  // Add default value for resetCount if it's missing
   return result.map((event) => ({
     ...event,
-    resetCount: 'resetCount' in event && event.resetCount !== null ? event.resetCount : 0,
+    resetCount: 'resetCount' in event ? event.resetCount : 0,
     isArchived: 'isArchived' in event && event.isArchived !== null ? event.isArchived : false
   }));
+}
+
+/**
+ * Returns true when the user already has an event with this exact name.
+ * Pass `excludeId` when renaming an event so it does not match itself.
+ */
+export async function checkEventNameExists(
+  userId: string,
+  name: string,
+  excludeId?: number
+): Promise<boolean> {
+  const conditions = [eq(events.userId, userId), eq(events.name, name)];
+  if (excludeId !== undefined) {
+    conditions.push(ne(events.id, excludeId));
+  }
+
+  const result = await db
+    .select({ id: events.id })
+    .from(events)
+    .where(and(...conditions))
+    .limit(1);
+
+  return result.length > 0;
 }
 
 export async function createEvent(
@@ -217,17 +246,11 @@ export async function deleteEventById(id: number) {
 }
 
 export async function archiveEventById(id: number) {
-  await db
-    .update(events)
-    .set({ isArchived: true })
-    .where(eq(events.id, id));
+  await db.update(events).set({ isArchived: true }).where(eq(events.id, id));
 }
 
 export async function unarchiveEventById(id: number) {
-  await db
-    .update(events)
-    .set({ isArchived: false })
-    .where(eq(events.id, id));
+  await db.update(events).set({ isArchived: false }).where(eq(events.id, id));
 }
 
 export async function toggleArchiveEventById(id: number) {
